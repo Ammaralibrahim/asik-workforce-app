@@ -1,0 +1,2470 @@
+{
+  "users": [
+    {
+      "id": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "username": "admin",
+      "displayName": "عمار الإبراهيم",
+      "role": "admin",
+      "passwordHash": "1e63d787d10c1015a0d97f5b97eec21d:b0bd1ef5c54337ddd835310e2cde004035272d09c392f1d8305fea441125cf7d2a79f32ff6fad80441fae6fe0823a1e49e6441bbf05f938605403abfe886c81f",
+      "active": true,
+      "createdAt": "2026-12-09T07:12:47.250Z"
+    }
+  ],
+  "revokedTokens": [],
+  "settings": {
+    "companyName": "ASIK ENGINEERING CONSTRUCTION",
+    "projectName": "مطار دمشق الدولي — الصالة الثانية (T2)",
+    "siteName": "موقع التوسعة والتجهيز T2",
+    "reportFooterNote": "وثيقة صادرة عن نظام ASIK Workforce — تخضع للمراجعة الداخلية",
+    "timezone": "Asia/Damascus",
+    "defaultCurrency": "SYP",
+    "currencies": [
+      {
+        "code": "SYP",
+        "label": "ليرة سورية (ل.س)",
+        "scale": 0
+      },
+      {
+        "code": "USD",
+        "label": "دولار أمريكي ($)",
+        "scale": 2
+      }
+    ],
+    "dormancyThresholdDays": 7,
+    "permitAlertLeadDays": 14,
+    "maxFutureDays": 3,
+    "hardDeleteGraceHours": 24,
+    "requireExplicitTimesToClose": false,
+    "autoResolveAmbiguity": false,
+    "makerCheckerEnabled": true,
+    "allowSingleAdminOverride": true,
+    "employeeNoPrefix": "ASIK-",
+    "statementNoPrefix": "STM-",
+    "rolePermissions": {
+      "admin": [
+        "attendance.read",
+        "attendance.write",
+        "attendance.close",
+        "attendance.reopen",
+        "workers.read",
+        "workers.write",
+        "equipment.read",
+        "equipment.write",
+        "reports.export",
+        "settings.write",
+        "import.execute",
+        "audit.read"
+      ],
+      "payroll": [
+        "attendance.read",
+        "workers.read",
+        "equipment.read",
+        "rates.read",
+        "rates.write",
+        "payroll.read",
+        "payroll.calculate",
+        "payroll.approve",
+        "payroll.pay",
+        "statements.read",
+        "statements.write",
+        "reports.export"
+      ],
+      "site_entry": [
+        "attendance.read",
+        "attendance.write",
+        "attendance.close",
+        "workers.read",
+        "workers.write",
+        "equipment.read",
+        "equipment.write",
+        "reports.export"
+      ],
+      "viewer": [
+        "attendance.read",
+        "workers.read",
+        "equipment.read",
+        "reports.export"
+      ],
+      "auditor": [
+        "attendance.read",
+        "workers.read",
+        "equipment.read",
+        "audit.read",
+        "reports.export"
+      ]
+    },
+    "vocabularies": {
+      "attendanceStatuses": [
+        {
+          "code": "present",
+          "label": "حاضر",
+          "working": true,
+          "paidByDefault": true
+        },
+        {
+          "code": "absent",
+          "label": "غائب",
+          "working": false,
+          "paidByDefault": false
+        },
+        {
+          "code": "leave_paid",
+          "label": "إجازة مدفوعة",
+          "working": false,
+          "paidByDefault": true
+        },
+        {
+          "code": "leave_unpaid",
+          "label": "إجازة بدون أجر",
+          "working": false,
+          "paidByDefault": false
+        },
+        {
+          "code": "sick",
+          "label": "إجازة مرضية",
+          "working": false,
+          "paidByDefault": false
+        },
+        {
+          "code": "rest_day",
+          "label": "عطلة أسبوعية",
+          "working": false,
+          "paidByDefault": false
+        },
+        {
+          "code": "holiday",
+          "label": "عطلة رسمية",
+          "working": false,
+          "paidByDefault": true
+        },
+        {
+          "code": "stopped_by_client",
+          "label": "توقف بأمر الجهة",
+          "working": false,
+          "paidByDefault": true
+        }
+      ],
+      "breakKinds": [
+        {
+          "code": "lunch",
+          "label": "غداء",
+          "defaultPaid": false
+        },
+        {
+          "code": "prayer",
+          "label": "صلاة",
+          "defaultPaid": true
+        },
+        {
+          "code": "power_cut",
+          "label": "انقطاع كهرباء",
+          "defaultPaid": true
+        },
+        {
+          "code": "client_stop",
+          "label": "توقف أمني / مطار",
+          "defaultPaid": true
+        },
+        {
+          "code": "other",
+          "label": "أخرى",
+          "defaultPaid": false
+        }
+      ],
+      "adjustmentCodes": [
+        {
+          "code": "advance",
+          "label": "سلفة نقدية",
+          "sign": "deduction"
+        },
+        {
+          "code": "loan",
+          "label": "قرض",
+          "sign": "deduction"
+        },
+        {
+          "code": "penalty",
+          "label": "جزاء / حسم",
+          "sign": "deduction"
+        },
+        {
+          "code": "bonus",
+          "label": "مكافأة",
+          "sign": "earning"
+        },
+        {
+          "code": "allowance",
+          "label": "بدل إضافي",
+          "sign": "earning"
+        },
+        {
+          "code": "per_diem",
+          "label": "بدل طعام / مبيت",
+          "sign": "earning"
+        },
+        {
+          "code": "reimbursement",
+          "label": "استرداد مصروف",
+          "sign": "earning"
+        },
+        {
+          "code": "correction",
+          "label": "تسوية رصيد",
+          "sign": "earning"
+        }
+      ],
+      "groupKinds": [
+        {
+          "code": "foreman",
+          "label": "رئيس ورشة / مراقب"
+        },
+        {
+          "code": "engineer",
+          "label": "مهندس موقع"
+        },
+        {
+          "code": "workshop",
+          "label": "ورشة (قص / لحام)"
+        },
+        {
+          "code": "safety",
+          "label": "سلامة مهنية"
+        },
+        {
+          "code": "mobile",
+          "label": "فرقة متحركة"
+        },
+        {
+          "code": "service",
+          "label": "خدمات"
+        },
+        {
+          "code": "location",
+          "label": "منطقة عمل"
+        }
+      ],
+      "customFieldDefs": []
+    },
+    "accountingExportTemplates": [
+      {
+        "id": "acc-std-csv",
+        "name": "قالب القيد المحاسبي القياسي",
+        "format": "csv",
+        "columns": [
+          {
+            "header": "التاريخ",
+            "field": "date"
+          },
+          {
+            "header": "الرمز الوظيفي",
+            "field": "employeeNo"
+          },
+          {
+            "header": "البيان",
+            "field": "description"
+          },
+          {
+            "header": "المبلغ",
+            "field": "amount"
+          },
+          {
+            "header": "العملة",
+            "field": "currency"
+          }
+        ]
+      }
+    ]
+  },
+  "workAreas": [
+    {
+      "id": "area-t2-main",
+      "code": "T2-MAIN",
+      "name": "الصالة الرئيسية T2",
+      "active": true,
+      "lifecycleState": "active"
+    },
+    {
+      "id": "area-t2-apron",
+      "code": "T2-APRON",
+      "name": "ساحة الوقوف والممرات",
+      "active": true,
+      "lifecycleState": "active"
+    },
+    {
+      "id": "area-workshop",
+      "code": "T2-WS",
+      "name": "ورشة القص واللحام",
+      "active": true,
+      "lifecycleState": "active"
+    }
+  ],
+  "workers": [
+    {
+      "id": "11589114-b34c-4ee2-a5e1-06a12be1e2be",
+      "employeeNo": "ASIK-0001",
+      "fullName": "عبد الرحمن الخلف",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.555Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.555Z"
+    },
+    {
+      "id": "2248de86-acbb-44d7-9148-d613b59e8d52",
+      "employeeNo": "ASIK-0002",
+      "fullName": "عبد الرحمن مهنا للدولة",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.555Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.555Z"
+    },
+    {
+      "id": "7321e90a-4d9e-4425-af4f-a8b801087670",
+      "employeeNo": "ASIK-0003",
+      "fullName": "علاء الدين الدولة",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.555Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.555Z"
+    },
+    {
+      "id": "93e3ab1e-05cf-43db-943b-4abae028608d",
+      "employeeNo": "ASIK-0004",
+      "fullName": "حاتم الحاجي",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.555Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.556Z"
+    },
+    {
+      "id": "290adcc4-3e39-4ca9-9422-1033be02146d",
+      "employeeNo": "ASIK-0005",
+      "fullName": "محمد علي إبراهيم",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.556Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.556Z"
+    },
+    {
+      "id": "f7623c95-afec-4059-b516-2d922b8d22b1",
+      "employeeNo": "ASIK-0006",
+      "fullName": "عبيدة عبيد علي الدولة",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.556Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.556Z"
+    },
+    {
+      "id": "08302e20-4d36-4777-afb9-6b4c1eeecff3",
+      "employeeNo": "ASIK-0007",
+      "fullName": "عمار الحمود",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.556Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.556Z"
+    },
+    {
+      "id": "0e5a84fa-32e9-4012-a854-c91e3ac87403",
+      "employeeNo": "ASIK-0008",
+      "fullName": "إبراهيم العبيد",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.556Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.556Z"
+    },
+    {
+      "id": "31392fb3-3b1d-4976-b06c-c84a3d809324",
+      "employeeNo": "ASIK-0009",
+      "fullName": "منير غلي للدولة",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.556Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.556Z"
+    },
+    {
+      "id": "2984e6fd-4f03-46c4-94c8-9fae53776cc7",
+      "employeeNo": "ASIK-0010",
+      "fullName": "خلف عبيد",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.556Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.556Z"
+    },
+    {
+      "id": "dafdc0c8-fc9d-4998-966a-c2f9c7b020a8",
+      "employeeNo": "ASIK-0011",
+      "fullName": "نواف عبد الله الحمد",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.556Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.556Z"
+    },
+    {
+      "id": "7b376df8-2ebd-470e-8c42-2401bcd16ff0",
+      "employeeNo": "ASIK-0012",
+      "fullName": "عبدالله النواف الحمد",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.556Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.556Z"
+    },
+    {
+      "id": "d9d41977-93b2-4ece-872a-eb2ef627c96d",
+      "employeeNo": "ASIK-0013",
+      "fullName": "خليفة إبراهيم الخليفة",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.556Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.556Z"
+    },
+    {
+      "id": "aba098f9-2b98-4ad7-9372-71bb652cad26",
+      "employeeNo": "ASIK-0014",
+      "fullName": "جمعة ناجي الحمد",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.556Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.556Z"
+    },
+    {
+      "id": "c57809aa-b516-4237-af3a-cee05c6ca979",
+      "employeeNo": "ASIK-0015",
+      "fullName": "خالد مشنا",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.557Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.557Z"
+    },
+    {
+      "id": "58681be1-e760-4359-a324-15c8679fbebb",
+      "employeeNo": "ASIK-0016",
+      "fullName": "علي مشنا",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.557Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.557Z"
+    },
+    {
+      "id": "da9af5de-42e5-4451-bfcb-b940417e0ba9",
+      "employeeNo": "ASIK-0017",
+      "fullName": "حازم انور الدولة",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.557Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.557Z"
+    },
+    {
+      "id": "35c2221c-1568-4cfe-856f-6960ad02d8da",
+      "employeeNo": "ASIK-0018",
+      "fullName": "عقلة علي عبد ربه",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.557Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.557Z"
+    },
+    {
+      "id": "77f3862b-cdf9-4177-9782-c4efbfb1fcfe",
+      "employeeNo": "ASIK-0019",
+      "fullName": "ماجد ناصر الدولة",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.557Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.557Z"
+    },
+    {
+      "id": "ce32d781-a202-49ad-b822-632e3566fb1a",
+      "employeeNo": "ASIK-0020",
+      "fullName": "علي الجامل",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.557Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.557Z"
+    },
+    {
+      "id": "8afc91bc-6686-4320-b01a-c84053c322b1",
+      "employeeNo": "ASIK-0021",
+      "fullName": "ماجد احمد الصالح",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.557Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.557Z"
+    },
+    {
+      "id": "f1821949-ccfd-4062-96f9-9394768e0c4c",
+      "employeeNo": "ASIK-0022",
+      "fullName": "محمود أحمد الاحمد",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.558Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.558Z"
+    },
+    {
+      "id": "55bc03dc-e9e7-418c-8ea4-ea76ede6497a",
+      "employeeNo": "ASIK-0023",
+      "fullName": "محمد جميل الخلوف",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.558Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.558Z"
+    },
+    {
+      "id": "987735f2-599c-4711-9542-7fd3132ac7e6",
+      "employeeNo": "ASIK-0024",
+      "fullName": "علاء جميل الخلوف",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.558Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.558Z"
+    },
+    {
+      "id": "282f0e4f-744f-45b2-86de-b510915fe2cb",
+      "employeeNo": "ASIK-0025",
+      "fullName": "إياد حسن العلي",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.558Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.558Z"
+    },
+    {
+      "id": "2464b8b0-ee8d-4ae7-9352-695840632d31",
+      "employeeNo": "ASIK-0026",
+      "fullName": "صدام طباش البلاط",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.558Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.558Z"
+    },
+    {
+      "id": "d5e826d8-a01d-4f99-8143-1fb2022e64e8",
+      "employeeNo": "ASIK-0027",
+      "fullName": "احمد جميل الخلوف",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.558Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.558Z"
+    },
+    {
+      "id": "b456bf9a-8fd1-4a5d-a370-58b8e82b1b57",
+      "employeeNo": "ASIK-0028",
+      "fullName": "سعيد الحسين",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.558Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.558Z"
+    },
+    {
+      "id": "605dc7a6-2fe9-46e6-9141-b6df2d7ff40f",
+      "employeeNo": "ASIK-0029",
+      "fullName": "علاء الدولة",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.559Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.559Z"
+    },
+    {
+      "id": "bc6116be-6f55-4b9b-b17a-bef72c1b94c0",
+      "employeeNo": "ASIK-0030",
+      "fullName": "مصطفى الحاجي",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.559Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.559Z"
+    },
+    {
+      "id": "3377318f-5d8a-45a6-a1b9-33fa77624fbc",
+      "employeeNo": "ASIK-0031",
+      "fullName": "احمد علي الدولة",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.559Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.559Z"
+    },
+    {
+      "id": "5e7136ac-79a4-4bbf-b46a-14f7d1b169ec",
+      "employeeNo": "ASIK-0032",
+      "fullName": "ياسين عبد الله الحمد",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.559Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.559Z"
+    },
+    {
+      "id": "5cd2fc1f-8658-4832-90a4-77dfc275b0ff",
+      "employeeNo": "ASIK-0033",
+      "fullName": "علاء غازي الدولة",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.560Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.560Z"
+    },
+    {
+      "id": "f10a03cf-f4b2-41b0-917a-72926b1d56b3",
+      "employeeNo": "ASIK-0034",
+      "fullName": "منير علي الدولة",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.560Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.560Z"
+    },
+    {
+      "id": "a20e443c-9c8c-4850-aadd-360f723e4ca3",
+      "employeeNo": "ASIK-0035",
+      "fullName": "عبدو عبد ربه",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.560Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.560Z"
+    },
+    {
+      "id": "bc149714-d7a3-42d4-8f46-e0d8bb6a4297",
+      "employeeNo": "ASIK-0036",
+      "fullName": "فلاح الدهش",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.560Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.560Z"
+    },
+    {
+      "id": "6fe86639-dd93-4d00-a082-b67a337ebc64",
+      "employeeNo": "ASIK-0037",
+      "fullName": "محمد الدهش",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.560Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.560Z"
+    },
+    {
+      "id": "25fb3d22-bd0b-4635-a672-a309a7bf706a",
+      "employeeNo": "ASIK-0038",
+      "fullName": "عواد حسن عبد ربه",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.560Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.560Z"
+    },
+    {
+      "id": "48707ce8-0640-4bcf-be2d-d0c6622e1ffa",
+      "employeeNo": "ASIK-0039",
+      "fullName": "عبد القادر الصالح",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.561Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.561Z"
+    },
+    {
+      "id": "82d1a216-5d63-451b-b9a8-881a39cd5ae5",
+      "employeeNo": "ASIK-0040",
+      "fullName": "محمد عواد العيسى",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.561Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.561Z"
+    },
+    {
+      "id": "4e3b5988-3fcb-4768-b3d4-c2e977ac68ed",
+      "employeeNo": "ASIK-0041",
+      "fullName": "باسل عواد العيسى",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.561Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.561Z"
+    },
+    {
+      "id": "99312de3-cdcf-44b4-bca8-42a53e0c9ff4",
+      "employeeNo": "ASIK-0042",
+      "fullName": "حسين محمد عبد ربه",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.562Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.562Z"
+    },
+    {
+      "id": "4eadf93e-4727-4cd1-89a2-6ef4dcc7d7e2",
+      "employeeNo": "ASIK-0043",
+      "fullName": "محمد عياش عبد ربه",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.562Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.562Z"
+    },
+    {
+      "id": "68ec2625-6685-424c-a498-d11eb5542cd6",
+      "employeeNo": "ASIK-0044",
+      "fullName": "عبد الرحمن إسماعيل الحاجي",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.562Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.562Z"
+    },
+    {
+      "id": "93589ff0-756f-4f6b-8f39-6eb5cefe08e9",
+      "employeeNo": "ASIK-0045",
+      "fullName": "منير جمال الغنام",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.562Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.562Z"
+    },
+    {
+      "id": "efe340da-3f5f-41e3-8088-fb5f36fa00f5",
+      "employeeNo": "ASIK-0046",
+      "fullName": "مهند العبد الله",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.562Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.562Z"
+    },
+    {
+      "id": "5ccc7313-d8a4-4365-ad02-37439e2ad9ca",
+      "employeeNo": "ASIK-0047",
+      "fullName": "راكان احمد النجرس",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.563Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.563Z"
+    },
+    {
+      "id": "c1a6cd2e-3cf2-4b9f-b297-431211caa14e",
+      "employeeNo": "ASIK-0048",
+      "fullName": "عقلة محمد عبد ربه",
+      "nameQuality": "verified",
+      "aliases": [],
+      "trade": "عامل",
+      "hireDate": "2026-12-09",
+      "status": "active",
+      "statusHistory": [
+        {
+          "status": "active",
+          "effectiveDate": "2026-12-09",
+          "reason": "إضافة من اللصق الذكي",
+          "byUserId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+          "changedAt": "2026-12-09T08:18:55.563Z"
+        }
+      ],
+      "roleFlags": {
+        "leader": false,
+        "safety": false,
+        "supervision": false
+      },
+      "documents": [],
+      "customFields": {},
+      "createdAt": "2026-12-09T08:18:55.563Z"
+    }
+  ],
+  "groups": [
+    {
+      "id": "grp-safety",
+      "name": "فريق السلامة المهنية",
+      "kind": "safety",
+      "leaderMode": "exempt",
+      "aliases": [
+        "السلامة",
+        "السيفتي"
+      ],
+      "tone": "ok",
+      "active": true,
+      "lifecycleState": "active",
+      "createdAt": "2026-12-09T07:12:08.516Z"
+    },
+    {
+      "id": "grp-workshop",
+      "name": "ورشة القص واللحام",
+      "kind": "workshop",
+      "leaderMode": "member",
+      "aliases": [
+        "الورشة",
+        "اللحام"
+      ],
+      "tone": "neutral",
+      "workAreaId": "area-workshop",
+      "active": true,
+      "lifecycleState": "active",
+      "createdAt": "2026-12-09T07:12:08.516Z"
+    }
+  ],
+  "standingAssignments": [],
+  "shiftTemplates": [
+    {
+      "id": "shift-default",
+      "name": "الوردية الصباحية القياسية",
+      "effectiveFrom": "2025-01-01",
+      "start": "07:00",
+      "end": "16:00",
+      "lunchStart": "12:00",
+      "lunchEnd": "13:00",
+      "graceMinutes": 15,
+      "autoLunchDeduct": true,
+      "maxMinutes": 720,
+      "fridayStart": "07:00",
+      "fridayEnd": "15:00",
+      "ramadanStart": "08:00",
+      "ramadanEnd": "14:30",
+      "lifecycleState": "active"
+    }
+  ],
+  "dayTypeOverrides": [
+    {
+      "date": "2026-12-08",
+      "dayType": "holiday",
+      "label": "عطلة عيد التحرير"
+    }
+  ],
+  "attendance": [
+    {
+      "id": "96c8c8cf-25c4-4637-a91e-f81ddb4fb21f",
+      "date": "2026-12-09",
+      "workerId": "11589114-b34c-4ee2-a5e1-06a12be1e2be",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.555Z"
+    },
+    {
+      "id": "b25c2ed5-462a-45a1-9844-ad9e3ba54128",
+      "date": "2026-12-09",
+      "workerId": "2248de86-acbb-44d7-9148-d613b59e8d52",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.555Z"
+    },
+    {
+      "id": "01bf4374-38ce-4524-9026-2e27d4f97a17",
+      "date": "2026-12-09",
+      "workerId": "7321e90a-4d9e-4425-af4f-a8b801087670",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.555Z"
+    },
+    {
+      "id": "94ff15bb-9234-4bf1-b186-c161a9e04639",
+      "date": "2026-12-09",
+      "workerId": "93e3ab1e-05cf-43db-943b-4abae028608d",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.556Z"
+    },
+    {
+      "id": "e3338e7e-5e1a-47eb-b208-7730af041cb2",
+      "date": "2026-12-09",
+      "workerId": "290adcc4-3e39-4ca9-9422-1033be02146d",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.556Z"
+    },
+    {
+      "id": "541ad399-6610-4565-a482-fd02c319b835",
+      "date": "2026-12-09",
+      "workerId": "f7623c95-afec-4059-b516-2d922b8d22b1",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.556Z"
+    },
+    {
+      "id": "a31334e7-a032-43a7-b2ba-8835a2a19603",
+      "date": "2026-12-09",
+      "workerId": "08302e20-4d36-4777-afb9-6b4c1eeecff3",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.556Z"
+    },
+    {
+      "id": "3e2810a4-5033-4e9e-aa75-c13d920227bd",
+      "date": "2026-12-09",
+      "workerId": "0e5a84fa-32e9-4012-a854-c91e3ac87403",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.556Z"
+    },
+    {
+      "id": "a0d5c425-4e75-474d-a0e2-32b6c3ddfed9",
+      "date": "2026-12-09",
+      "workerId": "31392fb3-3b1d-4976-b06c-c84a3d809324",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.556Z"
+    },
+    {
+      "id": "6b055308-f01c-4204-9340-197ada4ff918",
+      "date": "2026-12-09",
+      "workerId": "2984e6fd-4f03-46c4-94c8-9fae53776cc7",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.556Z"
+    },
+    {
+      "id": "1d2ecdfc-22d2-4e58-8e5d-484e2dfd5362",
+      "date": "2026-12-09",
+      "workerId": "dafdc0c8-fc9d-4998-966a-c2f9c7b020a8",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.556Z"
+    },
+    {
+      "id": "a1df4e7f-9847-406a-9127-3f82f0fd9e73",
+      "date": "2026-12-09",
+      "workerId": "7b376df8-2ebd-470e-8c42-2401bcd16ff0",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.556Z"
+    },
+    {
+      "id": "49ea1a0c-3a1f-4522-ae9d-4ca8c29a241a",
+      "date": "2026-12-09",
+      "workerId": "d9d41977-93b2-4ece-872a-eb2ef627c96d",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.556Z"
+    },
+    {
+      "id": "e685dbd9-f0ba-447a-b9e0-68214c433344",
+      "date": "2026-12-09",
+      "workerId": "aba098f9-2b98-4ad7-9372-71bb652cad26",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.556Z"
+    },
+    {
+      "id": "9cfdfdf8-16e6-464a-b36c-5af62418af94",
+      "date": "2026-12-09",
+      "workerId": "c57809aa-b516-4237-af3a-cee05c6ca979",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.557Z"
+    },
+    {
+      "id": "e88e7c0e-2b39-4ac7-ba3e-07147bcc1274",
+      "date": "2026-12-09",
+      "workerId": "58681be1-e760-4359-a324-15c8679fbebb",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.557Z"
+    },
+    {
+      "id": "9669d3e8-36b0-400d-b112-44b8d40c5a19",
+      "date": "2026-12-09",
+      "workerId": "da9af5de-42e5-4451-bfcb-b940417e0ba9",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.557Z"
+    },
+    {
+      "id": "c792ad97-7731-47f2-86d0-54073a439012",
+      "date": "2026-12-09",
+      "workerId": "35c2221c-1568-4cfe-856f-6960ad02d8da",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.557Z"
+    },
+    {
+      "id": "b640febe-7e91-4150-ba37-f629ba42e51f",
+      "date": "2026-12-09",
+      "workerId": "77f3862b-cdf9-4177-9782-c4efbfb1fcfe",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.557Z"
+    },
+    {
+      "id": "936b484d-849f-4c86-96d5-95db9daa462c",
+      "date": "2026-12-09",
+      "workerId": "ce32d781-a202-49ad-b822-632e3566fb1a",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.557Z"
+    },
+    {
+      "id": "09ebec90-0095-4f14-b868-fe8f9f64b881",
+      "date": "2026-12-09",
+      "workerId": "8afc91bc-6686-4320-b01a-c84053c322b1",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.557Z"
+    },
+    {
+      "id": "39b3bd9d-71ca-4bcd-b88b-f9400dc1c3b0",
+      "date": "2026-12-09",
+      "workerId": "f1821949-ccfd-4062-96f9-9394768e0c4c",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.558Z"
+    },
+    {
+      "id": "2f72f96d-c3c2-4c30-8528-1ed00101e900",
+      "date": "2026-12-09",
+      "workerId": "55bc03dc-e9e7-418c-8ea4-ea76ede6497a",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.558Z"
+    },
+    {
+      "id": "99cc0665-0e83-4a61-8673-57a239708dcf",
+      "date": "2026-12-09",
+      "workerId": "987735f2-599c-4711-9542-7fd3132ac7e6",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.558Z"
+    },
+    {
+      "id": "6bf723a0-7c34-4602-9dc2-c631c9a6396e",
+      "date": "2026-12-09",
+      "workerId": "282f0e4f-744f-45b2-86de-b510915fe2cb",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.558Z"
+    },
+    {
+      "id": "7df93d42-2a7a-431e-80db-997c4b85c614",
+      "date": "2026-12-09",
+      "workerId": "2464b8b0-ee8d-4ae7-9352-695840632d31",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.558Z"
+    },
+    {
+      "id": "dfcaad6d-4ddb-4090-a0eb-a52a960e4278",
+      "date": "2026-12-09",
+      "workerId": "d5e826d8-a01d-4f99-8143-1fb2022e64e8",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.558Z"
+    },
+    {
+      "id": "a4fac1a6-9116-4b14-a2c9-8699094a2e8b",
+      "date": "2026-12-09",
+      "workerId": "b456bf9a-8fd1-4a5d-a370-58b8e82b1b57",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.558Z"
+    },
+    {
+      "id": "5a18b3f7-627a-42c5-8e89-2282443f9218",
+      "date": "2026-12-09",
+      "workerId": "605dc7a6-2fe9-46e6-9141-b6df2d7ff40f",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.559Z"
+    },
+    {
+      "id": "05522eb3-6cfa-4b5c-8efe-0379625fe443",
+      "date": "2026-12-09",
+      "workerId": "bc6116be-6f55-4b9b-b17a-bef72c1b94c0",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.559Z"
+    },
+    {
+      "id": "c71a5c04-de91-459d-85cb-e694d1878945",
+      "date": "2026-12-09",
+      "workerId": "3377318f-5d8a-45a6-a1b9-33fa77624fbc",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.559Z"
+    },
+    {
+      "id": "5ab7af7c-2f2f-434b-80a5-ff634ce8409d",
+      "date": "2026-12-09",
+      "workerId": "5e7136ac-79a4-4bbf-b46a-14f7d1b169ec",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.559Z"
+    },
+    {
+      "id": "9900637b-e9b8-48b4-96da-768cc2bc8def",
+      "date": "2026-12-09",
+      "workerId": "5cd2fc1f-8658-4832-90a4-77dfc275b0ff",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.560Z"
+    },
+    {
+      "id": "87093903-6bb2-46dc-a157-c273baf91d65",
+      "date": "2026-12-09",
+      "workerId": "f10a03cf-f4b2-41b0-917a-72926b1d56b3",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.560Z"
+    },
+    {
+      "id": "1b285a2d-707d-4321-8169-27c4d274f05c",
+      "date": "2026-12-09",
+      "workerId": "a20e443c-9c8c-4850-aadd-360f723e4ca3",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.560Z"
+    },
+    {
+      "id": "3c6b0043-8ac8-4c5d-92de-7c014fed34f6",
+      "date": "2026-12-09",
+      "workerId": "bc149714-d7a3-42d4-8f46-e0d8bb6a4297",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.560Z"
+    },
+    {
+      "id": "895830e1-9c39-46cf-bec8-7593ad6e53a1",
+      "date": "2026-12-09",
+      "workerId": "6fe86639-dd93-4d00-a082-b67a337ebc64",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.560Z"
+    },
+    {
+      "id": "d0f87895-cab9-4f77-b1cd-0a1e71704de1",
+      "date": "2026-12-09",
+      "workerId": "25fb3d22-bd0b-4635-a672-a309a7bf706a",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.560Z"
+    },
+    {
+      "id": "c1a9e1a3-5ee6-4eb2-9c5e-2ec48fa334dc",
+      "date": "2026-12-09",
+      "workerId": "48707ce8-0640-4bcf-be2d-d0c6622e1ffa",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.561Z"
+    },
+    {
+      "id": "3ad0b87f-1fa7-4e2e-a80a-22764a476316",
+      "date": "2026-12-09",
+      "workerId": "82d1a216-5d63-451b-b9a8-881a39cd5ae5",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.561Z"
+    },
+    {
+      "id": "6712e3a8-afc6-48ff-b98b-7dc01d91ad1c",
+      "date": "2026-12-09",
+      "workerId": "4e3b5988-3fcb-4768-b3d4-c2e977ac68ed",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.561Z"
+    },
+    {
+      "id": "4572d4cb-52de-45e3-b987-5b296555c756",
+      "date": "2026-12-09",
+      "workerId": "99312de3-cdcf-44b4-bca8-42a53e0c9ff4",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.562Z"
+    },
+    {
+      "id": "121bf799-7c3c-46d6-ac44-6fee63b52405",
+      "date": "2026-12-09",
+      "workerId": "4eadf93e-4727-4cd1-89a2-6ef4dcc7d7e2",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.562Z"
+    },
+    {
+      "id": "deaaf77c-1d8f-46f7-989f-9e51ebb06b32",
+      "date": "2026-12-09",
+      "workerId": "68ec2625-6685-424c-a498-d11eb5542cd6",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.562Z"
+    },
+    {
+      "id": "6ba84ad5-683e-4e78-ad12-c64ada74ac7e",
+      "date": "2026-12-09",
+      "workerId": "93589ff0-756f-4f6b-8f39-6eb5cefe08e9",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.562Z"
+    },
+    {
+      "id": "b3a3640f-8f9f-457a-b7f5-ee5ce24d7ce0",
+      "date": "2026-12-09",
+      "workerId": "efe340da-3f5f-41e3-8088-fb5f36fa00f5",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.562Z"
+    },
+    {
+      "id": "3b736bd5-c588-4ea7-8afa-c015075a151d",
+      "date": "2026-12-09",
+      "workerId": "5ccc7313-d8a4-4365-ad02-37439e2ad9ca",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.563Z"
+    },
+    {
+      "id": "15d95099-9635-4fc9-8b77-5fed2aff18c3",
+      "date": "2026-12-09",
+      "workerId": "c1a6cd2e-3cf2-4b9f-b297-431211caa14e",
+      "status": "present",
+      "segments": [],
+      "breaks": [],
+      "source": "smart_paste",
+      "version": 1,
+      "updatedBy": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "updatedAt": "2026-12-09T08:18:55.563Z"
+    }
+  ],
+  "dayLifecycles": {
+    "2026-12-09": {
+      "date": "2026-12-09",
+      "state": "entered",
+      "rollCallNames": [
+        "عبد الرحمن الخلف",
+        "عبد الرحمن مهنا للدولة",
+        "علاء الدين الدولة",
+        "حاتم الحاجي",
+        "محمد علي إبراهيم",
+        "عبيدة عبيد علي الدولة",
+        "عمار الحمود",
+        "إبراهيم العبيد",
+        "منير غلي للدولة",
+        "خلف عبيد",
+        "نواف عبد الله الحمد",
+        "عبدالله النواف الحمد",
+        "خليفة إبراهيم الخليفة",
+        "جمعة ناجي الحمد",
+        "خالد مشنا",
+        "علي مشنا",
+        "حازم انور الدولة",
+        "عقلة علي عبد ربه",
+        "ماجد ناصر الدولة",
+        "علي الجامل",
+        "ماجد احمد الصالح",
+        "محمود أحمد الاحمد",
+        "محمد جميل الخلوف",
+        "علاء جميل الخلوف",
+        "إياد حسن العلي",
+        "صدام طباش البلاط",
+        "احمد جميل الخلوف",
+        "سعيد الحسين",
+        "علاء الدولة",
+        "مصطفى الحاجي",
+        "احمد علي الدولة",
+        "ياسين عبد الله الحمد",
+        "علاء غازي الدولة",
+        "منير علي الدولة",
+        "عبدو عبد ربه",
+        "فلاح الدهش",
+        "محمد الدهش",
+        "عواد حسن عبد ربه",
+        "عبد القادر الصالح",
+        "محمد عواد العيسى",
+        "باسل عواد العيسى",
+        "حسين محمد عبد ربه",
+        "محمد عياش عبد ربه",
+        "عبد الرحمن إسماعيل الحاجي",
+        "منير جمال الغنام",
+        "مهند العبد الله",
+        "راكان احمد النجرس",
+        "عقلة محمد عبد ربه"
+      ],
+      "pasteHashes": [
+        "1319a474da6a45069da871456e1d96f114af6be7a34264ae7829794601236984"
+      ],
+      "snapshots": []
+    }
+  },
+  "rateVersions": [],
+  "payPolicies": [
+    {
+      "id": "policy-default-v1",
+      "effectiveFrom": "2025-01-01",
+      "standardDayMinutes": 480,
+      "fullDayMinMinutes": 420,
+      "halfDayMinMinutes": 210,
+      "overtimeAfterMinutes": 480,
+      "overtimeMultiplier": "1.5",
+      "overtimeDailyCapMinutes": 240,
+      "lateDeductionEnabled": true,
+      "graceMinutes": 15,
+      "dayTypeMultipliers": {
+        "normal": "1",
+        "friday": "2",
+        "holiday": "2",
+        "ramadan": "1",
+        "stop_work": "1"
+      },
+      "paidStatuses": [
+        "leave_paid",
+        "holiday",
+        "stopped_by_client"
+      ],
+      "rounding": {
+        "mode": "half_up",
+        "step": 500
+      },
+      "allowProRata": false,
+      "createdBy": "system",
+      "createdAt": "2026-12-09T07:12:08.516Z"
+    }
+  ],
+  "adjustments": [],
+  "payments": [],
+  "statements": [],
+  "statementPresets": [],
+  "payPeriods": [],
+  "payrollRuns": [],
+  "contractors": [],
+  "equipment": [],
+  "equipmentRates": [],
+  "equipmentLogs": [],
+  "abortedWorks": [],
+  "rejectedMatchPairs": [],
+  "auditLogs": [
+    {
+      "id": "6bda5afd-cbf6-486c-a9a9-4d799b9ce9bb",
+      "seq": 1,
+      "timestamp": "2026-12-09T07:12:47.250Z",
+      "actorId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "actorName": "عمار الإبراهيم",
+      "actorRole": "admin",
+      "action": "auth.setup_first_admin",
+      "entity": "UserAccount",
+      "entityId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "before": null,
+      "after": {
+        "username": "admin",
+        "role": "admin"
+      },
+      "prevHash": "GENESIS_ASIK_WORKFORCE",
+      "hash": "b1976cafc9c4479ec40bd0566531efc47420261b8cd12a208d9af59336895b40"
+    },
+    {
+      "id": "c2b531ef-19da-4c82-8f63-03b2d57b6a76",
+      "seq": 2,
+      "timestamp": "2026-12-09T07:34:30.821Z",
+      "actorId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "actorName": "عمار الإبراهيم",
+      "actorRole": "admin",
+      "action": "auth.login",
+      "entity": "UserAccount",
+      "entityId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "before": null,
+      "after": {
+        "username": "admin"
+      },
+      "prevHash": "b1976cafc9c4479ec40bd0566531efc47420261b8cd12a208d9af59336895b40",
+      "hash": "8dbd62ad5f21f912963acff165d7da2abda5525b1e006b91a6c6614ff7f8ebe6"
+    },
+    {
+      "id": "56aa3f56-4f04-46dd-acbb-6ae8915e9632",
+      "seq": 3,
+      "timestamp": "2026-12-09T07:36:50.705Z",
+      "actorId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "actorName": "عمار الإبراهيم",
+      "actorRole": "admin",
+      "action": "dayTypeOverride.upsert",
+      "entity": "DayTypeOverride",
+      "entityId": "2026-12-08",
+      "before": null,
+      "after": {
+        "date": "2026-12-08",
+        "dayType": "holiday",
+        "label": "عطلة عيد التحرير"
+      },
+      "prevHash": "8dbd62ad5f21f912963acff165d7da2abda5525b1e006b91a6c6614ff7f8ebe6",
+      "hash": "f2f2f2b49467ea8e4025dac6db4ca7cc47b081d250cd2d8ef748463b1b2e6024"
+    },
+    {
+      "id": "d7e69e0d-2b95-48a8-b47c-fc36a87c2825",
+      "seq": 4,
+      "timestamp": "2026-12-09T08:16:58.894Z",
+      "actorId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "actorName": "عمار الإبراهيم",
+      "actorRole": "admin",
+      "action": "auth.login",
+      "entity": "UserAccount",
+      "entityId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "before": null,
+      "after": {
+        "username": "admin"
+      },
+      "prevHash": "f2f2f2b49467ea8e4025dac6db4ca7cc47b081d250cd2d8ef748463b1b2e6024",
+      "hash": "606e10e872639485731bf7a99b93f23bbb3fc9fb3710b1069775491dccc4c11f"
+    },
+    {
+      "id": "c876a32a-7f83-4839-9e51-880fd9e54649",
+      "seq": 5,
+      "timestamp": "2026-12-09T08:18:55.563Z",
+      "actorId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "actorName": "عمار الإبراهيم",
+      "actorRole": "admin",
+      "action": "attendance.smart_paste.apply",
+      "entity": "AttendanceRecord",
+      "entityId": "2026-12-09",
+      "before": null,
+      "after": {
+        "count": 48
+      },
+      "prevHash": "606e10e872639485731bf7a99b93f23bbb3fc9fb3710b1069775491dccc4c11f",
+      "hash": "164e4add0e6f3597eb1df5aed9af0c08b0cf3837438c204b47ac2f6ffeac3f05"
+    },
+    {
+      "id": "efd2bc18-52da-47a6-a1e7-f956e132f0bd",
+      "seq": 6,
+      "timestamp": "2026-12-09T08:23:18.049Z",
+      "actorId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "actorName": "عمار الإبراهيم",
+      "actorRole": "admin",
+      "action": "auth.login",
+      "entity": "UserAccount",
+      "entityId": "9713cae8-d5bd-459b-a1fb-0b72a039c024",
+      "before": null,
+      "after": {
+        "username": "admin"
+      },
+      "prevHash": "164e4add0e6f3597eb1df5aed9af0c08b0cf3837438c204b47ac2f6ffeac3f05",
+      "hash": "3407c01e64fb7677d91158101a37e3e3192f5ae90308522aa147d7141c590c99"
+    }
+  ],
+  "mergeLogs": [],
+  "domainEvents": [],
+  "errorLogs": [
+    {
+      "id": "3cd29f76-2554-4432-ae87-1a8de7720512",
+      "timestamp": "2026-12-09T08:24:27.121Z",
+      "requestId": "3d0e7987-78b1-48b5-a440-7cfa79d6fde6",
+      "code": "UNAUTHORIZED",
+      "message": "الجلسة غير صالحة أو منتهية",
+      "cause": "رمز التحقق غير مقبول"
+    },
+    {
+      "id": "0e26cd08-f8cb-4d1c-b20e-dcc8b35682c6",
+      "timestamp": "2026-12-09T08:44:22.550Z",
+      "requestId": "38f926da-eabd-45e3-807c-bb28668d8a85",
+      "code": "UNAUTHORIZED",
+      "message": "الجلسة غير صالحة أو منتهية",
+      "cause": "رمز التحقق غير مقبول"
+    }
+  ],
+  "reportArchive": [],
+  "importBatches": []
+}
