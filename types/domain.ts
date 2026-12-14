@@ -1,0 +1,210 @@
+export type WorkerStatus = 'active' | 'inactive';
+
+export type AttendanceStatus = 'present' | 'absent' | 'late';
+export type AttendanceSource = 'manual' | 'whatsapp' | 'excel';
+
+export type MachineryPermanentStatus = 'active' | 'inactive' | 'maintenance';
+export type MachineryDailyStatus = 'working' | 'not_working' | 'maintenance' | 'standby';
+export type MachineryRecordStatus = 'complete' | 'incomplete' | 'non_working' | 'invalid';
+
+export type TimesheetStatus = 'generated' | 'reviewed' | 'approved';
+
+export type ReportType =
+  | 'daily_attendance'
+  | 'daily_distribution'
+  | 'undistributed_workers'
+  | 'daily_machinery'
+  | 'weekly_timesheet'
+  | 'machinery_hours_summary'
+  | 'daily_operational_summary'
+  | 'machinery_history';
+
+export type ReportFormat = 'xlsx' | 'pdf';
+
+export type ReportIssueSeverity = 'blocking' | 'warning' | 'info';
+
+export type AttendanceStatusFilter = 'all' | 'present' | 'late' | 'absent';
+export type DistributionStatusFilter =
+  | 'all'
+  | 'distributed'
+  | 'undistributed'
+  | 'absent'
+  | 'conflict';
+
+export type ValidationSeverity = 'error' | 'warning' | 'info' | 'resolved';
+
+export type SyncStatus =
+  | 'saved'
+  | 'saving'
+  | 'offline_draft'
+  | 'sync_pending'
+  | 'sync_conflict'
+  | 'save_failed';
+
+export interface ValidationIssue {
+  id: string;
+  module: 'workers' | 'attendance' | 'distribution' | 'machinery' | 'timesheets';
+  severity: ValidationSeverity;
+  title: string;
+  description: string;
+  relatedRecordId?: string;
+  relatedLabel?: string;
+  suggestedResolution: string;
+  actionHref?: string;
+}
+
+export interface UserSession {
+  userId: string;
+  email: string;
+  name: string;
+  role: 'admin' | 'operator';
+}
+
+export interface WorkerDTO {
+  _id: string;
+  workerCode: string;
+  arabicName: string;
+  aliases: string[];
+  englishName?: string;
+  phone?: string;
+  category: string;
+  status: WorkerStatus;
+  registrationDate: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AttendanceRecordDTO {
+  _id: string;
+  operationalDate: string;
+  workerId: string;
+  workerNameSnapshot?: string;
+  worker?: WorkerDTO;
+  status: AttendanceStatus;
+  arrivalTime?: string;
+  departureTime?: string;
+  source: AttendanceSource;
+  notes?: string;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DistributionGroupDTO {
+  _id: string;
+  operationalDate: string;
+  name: string;
+  responsiblePerson: string;
+  notes?: string;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DistributionAssignmentDTO {
+  _id: string;
+  operationalDate: string;
+  workerId: string;
+  workerNameSnapshot?: string;
+  groupId: string;
+  worker?: WorkerDTO;
+  notes?: string;
+  assignedAt: string;
+}
+
+export interface MachineryDTO {
+  _id: string;
+  machineryCode: string;
+  name: string;
+  owningCompany: string;
+  driverName?: string;
+  category?: string;
+  plateNumber?: string;
+  defaultOperatorName?: string;
+  operatorWorkerId?: string;
+  responsibleEngineer?: string;
+  status: MachineryPermanentStatus;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MachineryDailyRecordDTO {
+  _id: string;
+  operationalDate: string;
+  machineryId: string;
+  machinery?: MachineryDTO;
+  machineryNameSnapshot: string;
+  owningCompanySnapshot: string;
+  driverNameSnapshot: string;
+  sessionNumber: number;
+  dailyStatus: MachineryDailyStatus;
+  entryTime?: string;
+  break1Time?: string;
+  break2Time?: string;
+  exitTime?: string;
+  allowOvernight?: boolean;
+  startTime?: string;
+  endTime?: string;
+  breakMinutes: number;
+  netWorkingMinutes: number | null;
+  isComplete: boolean;
+  recordStatus: MachineryRecordStatus;
+  validationNote?: string;
+  operatorName?: string;
+  workLocation?: string;
+  responsiblePerson?: string;
+  notes?: string;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MachineryTimesheetDTO {
+  _id: string;
+  timesheetCode: string;
+  machineryId: string;
+  machineryCode: string;
+  machineryName: string;
+  owningCompany: string;
+  operatorName: string;
+  responsibleEngineer: string;
+  weekStartDate: string;
+  weekEndDate: string;
+  status: TimesheetStatus;
+  totalWorkingMinutes: number;
+  incompleteDaysCount: number;
+  preparedBy: string;
+  reviewedBy?: string;
+  approvedBy?: string;
+  generatedAt: string;
+  dailyRows: Array<{
+    date: string;
+    dayLabel: string;
+    dailyStatus: string;
+    entryTime: string;
+    break1Time: string;
+    break2Time: string;
+    exitTime: string;
+    startTime: string;
+    endTime: string;
+    breakMinutes: number;
+    netWorkingMinutes: number | null;
+    isComplete: boolean;
+    workLocation: string;
+    notes: string;
+  }>;
+}
+
+export interface ApplicationSettingsDTO {
+  _id?: string;
+  companyName: string;
+  projectName: string;
+  shiftName: string;
+  timezone: string;
+  workerCategories: string[];
+  machineryCategories: string[];
+  reportHeaderNote: string;
+  preparedByDefault: string;
+}

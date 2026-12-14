@@ -1,6 +1,6 @@
 {
-  "name": "ASIK Workforce",
-  "description": "نظام إدارة العمالة والحضور والآليات لشركة ASIK للمقاولات الهندسية — مشروع مطار دمشق الدولي T2",
+  "name": "ASIK Workforce & Machinery Management",
+  "description": "Morning T2 operational workforce attendance, distribution, machinery tracking, and reporting system for ASIK Engineering Construction at Damascus International Airport Terminal 2.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

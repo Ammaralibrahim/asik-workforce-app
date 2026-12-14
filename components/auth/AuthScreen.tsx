@@ -1,0 +1,236 @@
+'use client';
+
+import React, { useState } from 'react';
+import { Lock, ShieldCheck, AlertCircle, Database } from 'lucide-react';
+import { apiFetch } from '@/lib/client-api';
+import type { UserSession } from '@/types/domain';
+
+export function AuthScreen({
+  requiresSetup,
+  dbConfigured,
+  dbConnected,
+  dbError,
+  onAuthenticated,
+  onRetryHealth,
+}: {
+  requiresSetup: boolean;
+  dbConfigured: boolean;
+  dbConnected: boolean;
+  dbError?: string | null;
+  onAuthenticated: (user: UserSession) => void;
+  onRetryHealth: () => void;
+}) {
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [bootstrapPasscode, setBootstrapPasscode] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!dbConfigured || !dbConnected) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#09090b] p-6">
+        <div className="w-full max-w-lg rounded-lg border border-white/[0.08] bg-[#111318] p-7 shadow-2xl">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-400">
+              <Database className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="font-display text-lg font-semibold text-zinc-100">
+                MongoDB Atlas Connection Required
+              </h1>
+              <p className="text-xs text-zinc-400">
+                ASIK Workforce &amp; Machinery Management · Morning T2
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-5 space-y-3 text-sm text-zinc-400">
+            <p>
+              {!dbConfigured
+                ? 'This operational system stores all workforce, attendance, distribution, and machinery records in MongoDB Atlas. The MONGODB_URI environment variable is not configured yet.'
+                : 'MONGODB_URI is configured, but the server could not establish a connection to MongoDB Atlas.'}
+            </p>
+            {dbError ? (
+              <div className="rounded-md border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
+                {dbError}
+              </div>
+            ) : null}
+            <div className="space-y-1.5 rounded-md border border-white/[0.08] bg-[#0c0e12] p-3.5 text-xs text-zinc-300">
+              <div className="font-semibold text-zinc-100">Setup steps:</div>
+              <p>1. Open AI Studio Settings → Secrets (or your deployment environment variables).</p>
+              <p>
+                2. Add <span className="font-mono-tabular font-semibold text-violet-300">MONGODB_URI</span> with your MongoDB Atlas connection string.
+              </p>
+              <p>3. Ensure Atlas Network Access allows connections from your deployment host.</p>
+            </div>
+          </div>
+
+          <div className="mt-5 flex justify-end">
+            <button
+              type="button"
+              onClick={onRetryHealth}
+              className="rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500"
+            >
+              Retry Connection
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+
+    try {
+      if (requiresSetup) {
+        const res = await apiFetch<{ user: UserSession }>('/api/auth/setup', {
+          method: 'POST',
+          body: JSON.stringify({
+            name,
+            email,
+            password,
+            bootstrapPasscode: bootstrapPasscode || undefined,
+          }),
+        });
+        if (!res.ok || !res.data) {
+          setError(res.error || 'Could not complete administrator setup.');
+          return;
+        }
+        onAuthenticated(res.data.user);
+      } else {
+        const res = await apiFetch<{ user: UserSession }>('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ email, password }),
+        });
+        if (!res.ok || !res.data) {
+          setError(res.error || 'Sign in failed.');
+          return;
+        }
+        onAuthenticated(res.data.user);
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error && err.name === 'AbortError'
+          ? 'Authentication request timed out. Please try again.'
+          : 'Network error while signing in. Please try again.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#09090b] p-6">
+      <div className="w-full max-w-md rounded-lg border border-white/[0.08] bg-[#111318] p-7 shadow-2xl">
+        <div className="border-b border-white/[0.08] pb-5">
+          <div className="text-xs font-medium text-zinc-400">
+            ASIK Engineering Construction · Damascus International Airport T2
+          </div>
+          <h1 className="mt-1.5 font-display text-xl font-semibold tracking-tight text-zinc-100">
+            {requiresSetup
+              ? 'Initialize Morning T2 Operator Account'
+              : 'Morning T2 Operations Sign In'}
+          </h1>
+          <p className="mt-1 text-xs text-zinc-400">
+            {requiresSetup
+              ? 'Create the primary administrator account to lock initial setup and begin daily operations.'
+              : 'Sign in with your authorized ASIK operator credentials.'}
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          {error ? (
+            <div className="flex items-start gap-2 rounded-md border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+              <span>{error}</span>
+            </div>
+          ) : null}
+
+          {requiresSetup ? (
+            <div>
+              <label className="block text-xs font-medium text-zinc-300">
+                Operator Full Name
+              </label>
+              <input
+                type="text"
+                required
+                minLength={2}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g., Eng. Tareq Al-Masri"
+                className="mt-1 h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+              />
+            </div>
+          ) : null}
+
+          <div>
+            <label className="block text-xs font-medium text-zinc-300">
+              Email Address
+            </label>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="operator@asik-engineering.com"
+              className="mt-1 h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-zinc-300">
+              Password {requiresSetup ? '(minimum 10 characters)' : ''}
+            </label>
+            <input
+              type="password"
+              required
+              minLength={requiresSetup ? 10 : 8}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••••••"
+              className="mt-1 h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+            />
+          </div>
+
+          {requiresSetup ? (
+            <div>
+              <label className="block text-xs font-medium text-zinc-300">
+                Bootstrap Passcode (only if configured in server secrets)
+              </label>
+              <input
+                type="password"
+                value={bootstrapPasscode}
+                onChange={(e) => setBootstrapPasscode(e.target.value)}
+                placeholder="Optional unless ADMIN_BOOTSTRAP_PASSCODE is set"
+                className="mt-1 h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+              />
+            </div>
+          ) : null}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-violet-600 px-4 text-sm font-medium text-white hover:bg-violet-500 disabled:opacity-50 transition-colors"
+          >
+            {requiresSetup ? (
+              <ShieldCheck className="h-4 w-4" />
+            ) : (
+              <Lock className="h-4 w-4" />
+            )}
+            <span>
+              {submitting
+                ? 'Authenticating...'
+                : requiresSetup
+                ? 'Create Administrator Account'
+                : 'Sign In to Workspace'}
+            </span>
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}

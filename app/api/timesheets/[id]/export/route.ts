@@ -1,0 +1,56 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { connectToDatabase } from '@/lib/db/mongoose';
+import { MachineryTimesheetModel } from '@/lib/db/models/MachineryTimesheet';
+import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { buildReportDataset } from '@/lib/reports/report-builder';
+import { renderDatasetToPdfBuffer } from '@/lib/reports/arabic-pdf';
+import { renderDatasetToExcelBuffer } from '@/lib/reports/excel-generator';
+import { apiError, handleRouteError } from '@/lib/api-helpers';
+
+export async function GET(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const auth = await requireAuthenticatedSession(req);
+    if ('errorResponse' in auth) return auth.errorResponse;
+
+    await connectToDatabase();
+    const { id } = await context.params;
+    const { searchParams } = new URL(req.url);
+    const format = searchParams.get('format') === 'pdf' ? 'pdf' : 'xlsx';
+
+    const ts = await MachineryTimesheetModel.findById(id).lean();
+    if (!ts) return apiError('Timesheet not found.', 404);
+
+    const dataset = await buildReportDataset({
+      reportType: 'weekly_timesheet',
+      operationalDate: ts.weekStartDate,
+      dateRangeEnd: ts.weekEndDate,
+      timesheetId: String(ts._id),
+      preparedBy: ts.preparedBy,
+    });
+
+    const buffer =
+      format === 'pdf'
+        ? await renderDatasetToPdfBuffer(dataset)
+        : await renderDatasetToExcelBuffer(dataset);
+
+    const filename = `${ts.timesheetCode}.${format}`;
+    const mimeType =
+      format === 'pdf'
+        ? 'application/pdf'
+        : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+    return new NextResponse(new Uint8Array(buffer), {
+      status: 200,
+      headers: {
+        'Content-Type': mimeType,
+        'Content-Disposition': `attachment; filename="${filename}"`,
+        'Cache-Control': 'no-store',
+      },
+    });
+  } catch (err) {
+    return handleRouteError(err, 'GET /api/timesheets/[id]/export');
+  }
+}
