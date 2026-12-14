@@ -21,6 +21,15 @@ export function formatDamascusTimestamp(date: Date | string = new Date()): strin
 }
 
 /**
+ * Formats an instant into a compact human-readable Asia/Damascus date & time string.
+ */
+export function formatDateTimeDamascus(date: Date | string): string {
+  const d = typeof date === 'string' ? new Date(date) : date;
+  if (Number.isNaN(d.getTime())) return '—';
+  return formatInTimeZone(d, OPERATIONAL_TIMEZONE, 'yyyy-MM-dd HH:mm');
+}
+
+/**
  * Validates that a string is a real YYYY-MM-DD calendar date.
  */
 export function isValidDateString(dateStr: string): boolean {

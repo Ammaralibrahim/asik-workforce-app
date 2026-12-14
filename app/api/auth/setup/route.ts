@@ -9,13 +9,27 @@ import {
   signSessionToken,
   verifyMutationOrigin,
 } from '@/lib/auth/session';
+import { getSuperAdminRole } from '@/lib/rbac/bootstrap';
+import { ALL_PERMISSION_KEYS } from '@/lib/rbac/catalog';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { recordActivityLog } from '@/lib/audit';
 import { apiError, handleRouteError } from '@/lib/api-helpers';
+import type { UserSession } from '@/types/domain';
 
 export async function POST(req: NextRequest) {
   try {
     if (!verifyMutationOrigin(req)) {
       return apiError('Cross-origin request rejected.', 403);
+    }
+
+    const ip = getClientIp(req);
+    const limit = checkRateLimit(`auth:setup:${ip}`, 10, 60_000);
+    if (!limit.allowed) {
+      return apiError(
+        `Too many setup attempts. Retry in ${limit.retryAfterSeconds}s.`,
+        429,
+        'RATE_LIMITED'
+      );
     }
 
     await connectToDatabase();
@@ -47,21 +61,34 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const superAdminRole = await getSuperAdminRole();
     const passwordHash = hashPasswordArgon2id(parsed.password);
     const created = await UserModel.create({
       name: parsed.name,
       email: parsed.email.toLowerCase(),
       role: 'admin',
+      roleId: superAdminRole._id,
+      status: 'active',
       passwordHash,
       isActive: true,
+      authorizationVersion: 1,
+      sessionVersion: 1,
+      mustResetPassword: false,
       lastLoginAt: new Date(),
     });
 
-    const sessionPayload = {
+    const sessionPayload: UserSession = {
       userId: String(created._id),
       email: created.email,
       name: created.name,
-      role: created.role,
+      role: 'admin',
+      roleId: String(superAdminRole._id),
+      roleSlug: superAdminRole.slug,
+      roleName: superAdminRole.name,
+      status: 'active',
+      authorizationVersion: 1,
+      sessionVersion: 1,
+      mustResetPassword: false,
     };
 
     const token = await signSessionToken(sessionPayload);
@@ -71,16 +98,22 @@ export async function POST(req: NextRequest) {
       actionType: 'ADMIN_BOOTSTRAP_SETUP',
       entityType: 'User',
       entityId: String(created._id),
+      module: 'auth',
+      roleName: superAdminRole.name,
+      req,
       newValues: {
         email: created.email,
         name: created.name,
-        role: created.role,
+        role: superAdminRole.name,
       },
     });
 
     const res = NextResponse.json({
       ok: true,
-      data: { user: sessionPayload },
+      data: {
+        user: sessionPayload,
+        permissions: [...ALL_PERMISSION_KEYS],
+      },
     });
     attachSessionCookie(res, token);
     return res;

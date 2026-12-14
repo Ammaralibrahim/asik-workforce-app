@@ -3,7 +3,7 @@ import { connectToDatabase } from '@/lib/db/mongoose';
 import { AttendanceModel } from '@/lib/db/models/Attendance';
 import { WorkerModel } from '@/lib/db/models/Worker';
 import { DistributionAssignmentModel } from '@/lib/db/models/Distribution';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission } from '@/lib/rbac/engine';
 import { attendanceCreateSchema } from '@/lib/validation/schemas';
 import { getDamascusToday, isValidDateString } from '@/lib/timezone';
 import { recordActivityLog } from '@/lib/audit';
@@ -11,8 +11,12 @@ import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, [
+      'workforce.attendance.view',
+      'workforce.distribution.view',
+      'workforce.distribution.manage',
+    ]);
+    if ('errorResponse' in resolved) return resolved.errorResponse;
 
     await connectToDatabase();
     const { searchParams } = new URL(req.url);
@@ -123,8 +127,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, 'workforce.attendance.create');
+    if ('errorResponse' in resolved) return resolved.errorResponse;
+    const { auth } = resolved;
 
     await connectToDatabase();
     const body = await req.json();
@@ -164,7 +169,10 @@ export async function POST(req: NextRequest) {
       actionType: 'ATTENDANCE_CREATED',
       entityType: 'Attendance',
       entityId: String(record._id),
+      module: 'workforce',
+      roleName: auth.roleName,
       operationalDate: parsed.operationalDate,
+      req,
       newValues: {
         workerCode: worker.workerCode,
         arabicName: worker.arabicName,

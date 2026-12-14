@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '@/lib/client-api';
 import { useAppStore } from '@/stores/app-store';
+import { usePermissions } from '@/hooks/use-permissions';
 import { PageHeader } from '@/components/ui/PagePrimitives';
 import { DataTable, DataColumn, Pagination } from '@/components/ui/DataTable';
 import {
@@ -26,6 +27,7 @@ import {
 } from '@/components/ui/DataStates';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { ConfirmationDialog, FormDialog } from '@/components/ui/Dialogs';
+import { AccessDeniedState } from '@/components/ui/PermissionGate';
 import type { WorkerDTO } from '@/types/domain';
 import type { ParsedWorkerPasteRow } from '@/app/api/workers/bulk-paste/route';
 
@@ -72,6 +74,14 @@ const inputClass =
 export function WorkersView() {
   const queryClient = useQueryClient();
   const notify = useAppStore((s) => s.notify);
+  const { can } = usePermissions();
+
+  const canView = can('workforce.workers.view');
+  const canCreate = can('workforce.workers.create');
+  const canUpdate = can('workforce.workers.update');
+  const canDelete = can('workforce.workers.delete');
+  const canExport = can('workforce.workers.export');
+  const canMerge = can('workforce.workers.merge');
 
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
@@ -132,6 +142,7 @@ export function WorkersView() {
 
   const workersQuery = useQuery({
     queryKey: ['workers', page, search, categoryFilter, statusFilter],
+    enabled: canView,
     queryFn: async () => {
       const params = new URLSearchParams({
         page: String(page),
@@ -157,7 +168,7 @@ export function WorkersView() {
       if (!res.ok || !res.data) return [];
       return res.data.workers;
     },
-    enabled: mergeOpen,
+    enabled: mergeOpen && canMerge,
   });
 
   const workers = useMemo(
@@ -431,28 +442,45 @@ export function WorkersView() {
           >
             <Eye className="h-3.5 w-3.5" />
           </button>
-          <button
-            type="button"
-            onClick={() => openEditModal(w)}
-            title="Edit Worker"
-            className="rounded p-1.5 text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100"
-          >
-            <Edit3 className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setDeleteTarget(w)}
-            title="Delete Worker"
-            className="rounded p-1.5 text-zinc-400 hover:bg-rose-500/15 hover:text-rose-300"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
+          {canUpdate ? (
+            <button
+              type="button"
+              onClick={() => openEditModal(w)}
+              title="Edit Worker"
+              className="rounded p-1.5 text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100"
+            >
+              <Edit3 className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
+          {canDelete ? (
+            <button
+              type="button"
+              onClick={() => setDeleteTarget(w)}
+              title="Delete Worker"
+              className="rounded p-1.5 text-zinc-400 hover:bg-rose-500/15 hover:text-rose-300"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
         </div>
       ),
     },
   ];
 
   const mergeCandidates = allWorkersForMergeQuery.data ?? workers;
+
+  if (!canView) {
+    return (
+      <div className="space-y-5">
+        <PageHeader
+          meta={<span>Central Employee Database · Immutable Worker IDs</span>}
+          title="Workers Registry"
+          description="Manage Morning T2 personnel, Arabic name aliases, trade categories, and historical records."
+        />
+        <AccessDeniedState requiredPermission="workforce.workers.view" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -462,38 +490,46 @@ export function WorkersView() {
         description="Manage Morning T2 personnel, Arabic name aliases, trade categories, and historical records."
         actions={
           <>
-            <button
-              type="button"
-              onClick={() => setMergeOpen(true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
-            >
-              <GitMerge className="h-3.5 w-3.5" />
-              Merge Duplicates
-            </button>
-            <button
-              type="button"
-              onClick={() => setPasteOpen(true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
-            >
-              <ListPlus className="h-3.5 w-3.5" />
-              Paste List
-            </button>
-            <a
-              href="/api/workers/export"
-              download
-              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Export Excel
-            </a>
-            <button
-              type="button"
-              onClick={openCreateModal}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-3.5 text-xs font-medium text-white hover:bg-violet-500 whitespace-nowrap"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Add Worker
-            </button>
+            {canMerge ? (
+              <button
+                type="button"
+                onClick={() => setMergeOpen(true)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
+              >
+                <GitMerge className="h-3.5 w-3.5" />
+                Merge Duplicates
+              </button>
+            ) : null}
+            {canCreate ? (
+              <button
+                type="button"
+                onClick={() => setPasteOpen(true)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
+              >
+                <ListPlus className="h-3.5 w-3.5" />
+                Paste List
+              </button>
+            ) : null}
+            {canExport ? (
+              <a
+                href="/api/workers/export"
+                download
+                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export Excel
+              </a>
+            ) : null}
+            {canCreate ? (
+              <button
+                type="button"
+                onClick={openCreateModal}
+                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-3.5 text-xs font-medium text-white hover:bg-violet-500 whitespace-nowrap"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add Worker
+              </button>
+            ) : null}
           </>
         }
       />

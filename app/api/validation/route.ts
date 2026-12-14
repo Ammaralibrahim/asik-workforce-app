@@ -1,14 +1,18 @@
 import { NextRequest } from 'next/server';
 import { connectToDatabase } from '@/lib/db/mongoose';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission } from '@/lib/rbac/engine';
 import { getDamascusToday, isValidDateString } from '@/lib/timezone';
 import { runOperationalValidation } from '@/lib/validation-engine';
 import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, [
+      'dashboard.overview.view',
+      'reports.center.view',
+      'reports.center.preview',
+    ]);
+    if ('errorResponse' in resolved) return resolved.errorResponse;
 
     await connectToDatabase();
     const { searchParams } = new URL(req.url);

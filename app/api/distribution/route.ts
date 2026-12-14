@@ -5,15 +5,21 @@ import {
   DistributionAssignmentModel,
   DistributionGroupModel,
 } from '@/lib/db/models/Distribution';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission } from '@/lib/rbac/engine';
 import { evaluateDistributionInvariants } from '@/lib/distribution-rules';
 import { getDamascusToday, isValidDateString } from '@/lib/timezone';
 import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, [
+      'workforce.distribution.view',
+      'workforce.distribution.manage',
+      'reports.center.view',
+      'reports.center.preview',
+      'reports.center.generate',
+    ]);
+    if ('errorResponse' in resolved) return resolved.errorResponse;
 
     await connectToDatabase();
     const { searchParams } = new URL(req.url);

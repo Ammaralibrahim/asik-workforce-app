@@ -12,11 +12,13 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useAppStore } from '@/stores/app-store';
+import { usePermissions } from '@/hooks/use-permissions';
 import { apiFetch } from '@/lib/client-api';
 import { formatMinutesToHHMM } from '@/lib/machinery-calc';
 import { PageHeader, StatCard } from '@/components/ui/PagePrimitives';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/DataStates';
+import { AccessDeniedState } from '@/components/ui/PermissionGate';
 import type { ValidationIssue } from '@/types/domain';
 
 interface DashboardData {
@@ -85,9 +87,29 @@ interface DashboardData {
 
 export function DashboardView() {
   const operationalDate = useAppStore((s) => s.operationalDate);
+  const { can, canAny } = usePermissions();
+  const canViewDashboard = can('dashboard.overview.view');
+  const canRecordAttendance = can('workforce.attendance.create');
+  const canViewAttendance = canAny([
+    'workforce.attendance.view',
+    'workforce.attendance.create',
+  ]);
+  const canViewDistribution = canAny([
+    'workforce.distribution.view',
+    'workforce.distribution.manage',
+  ]);
+  const canViewMachinery = canAny([
+    'machinery.daily.view',
+    'machinery.fleet.view',
+    'machinery.timesheets.view',
+  ]);
+  const canViewReports = canAny(['reports.center.view', 'reports.center.preview']);
+  const canDownloadReports = can('reports.center.download');
+  const canViewAudit = can('audit.logs.view');
 
   const dashboardQuery = useQuery({
     queryKey: ['dashboard', operationalDate],
+    enabled: canViewDashboard,
     queryFn: async () => {
       const res = await apiFetch<DashboardData>(
         `/api/dashboard?date=${encodeURIComponent(operationalDate)}`
@@ -101,6 +123,19 @@ export function DashboardView() {
   });
 
   const data = dashboardQuery.data ?? null;
+
+  if (!canViewDashboard) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          meta={<span>ASIK Engineering Construction · Morning T2</span>}
+          title="Morning T2 Operational Overview"
+          description="Live summary of daily attendance, workforce distribution, machinery working hours, and data integrity alerts."
+        />
+        <AccessDeniedState requiredPermission="dashboard.overview.view" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -129,13 +164,15 @@ export function DashboardView() {
               />
               Refresh
             </button>
-            <Link
-              href="/attendance"
-              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-3.5 text-xs font-medium text-white hover:bg-violet-500 whitespace-nowrap"
-            >
-              <ClipboardCheck className="h-3.5 w-3.5" />
-              Record Attendance
-            </Link>
+            {canRecordAttendance ? (
+              <Link
+                href="/attendance"
+                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-3.5 text-xs font-medium text-white hover:bg-violet-500 whitespace-nowrap"
+              >
+                <ClipboardCheck className="h-3.5 w-3.5" />
+                Record Attendance
+              </Link>
+            ) : null}
           </>
         }
       />
@@ -223,46 +260,54 @@ export function DashboardView() {
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Link
-              href="/attendance"
-              className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-[#111318] px-4 py-3 text-sm font-medium text-zinc-200 transition-colors hover:border-white/[0.16] hover:bg-[#161920]"
-            >
-              <span className="flex items-center gap-2">
-                <ClipboardCheck className="h-4 w-4 text-violet-400" />
-                Daily Attendance
-              </span>
-              <ArrowRight className="h-4 w-4 text-zinc-500" />
-            </Link>
-            <Link
-              href="/distribution"
-              className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-[#111318] px-4 py-3 text-sm font-medium text-zinc-200 transition-colors hover:border-white/[0.16] hover:bg-[#161920]"
-            >
-              <span className="flex items-center gap-2">
-                <UsersRound className="h-4 w-4 text-violet-400" />
-                Workforce Distribution
-              </span>
-              <ArrowRight className="h-4 w-4 text-zinc-500" />
-            </Link>
-            <Link
-              href="/machinery"
-              className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-[#111318] px-4 py-3 text-sm font-medium text-zinc-200 transition-colors hover:border-white/[0.16] hover:bg-[#161920]"
-            >
-              <span className="flex items-center gap-2">
-                <Truck className="h-4 w-4 text-violet-400" />
-                Machinery &amp; Timesheets
-              </span>
-              <ArrowRight className="h-4 w-4 text-zinc-500" />
-            </Link>
-            <Link
-              href="/reports"
-              className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-[#111318] px-4 py-3 text-sm font-medium text-zinc-200 transition-colors hover:border-white/[0.16] hover:bg-[#161920]"
-            >
-              <span className="flex items-center gap-2">
-                <FileSpreadsheet className="h-4 w-4 text-violet-400" />
-                Reporting Center
-              </span>
-              <ArrowRight className="h-4 w-4 text-zinc-500" />
-            </Link>
+            {canViewAttendance ? (
+              <Link
+                href="/attendance"
+                className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-[#111318] px-4 py-3 text-sm font-medium text-zinc-200 transition-colors hover:border-white/[0.16] hover:bg-[#161920]"
+              >
+                <span className="flex items-center gap-2">
+                  <ClipboardCheck className="h-4 w-4 text-violet-400" />
+                  Daily Attendance
+                </span>
+                <ArrowRight className="h-4 w-4 text-zinc-500" />
+              </Link>
+            ) : null}
+            {canViewDistribution ? (
+              <Link
+                href="/distribution"
+                className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-[#111318] px-4 py-3 text-sm font-medium text-zinc-200 transition-colors hover:border-white/[0.16] hover:bg-[#161920]"
+              >
+                <span className="flex items-center gap-2">
+                  <UsersRound className="h-4 w-4 text-violet-400" />
+                  Workforce Distribution
+                </span>
+                <ArrowRight className="h-4 w-4 text-zinc-500" />
+              </Link>
+            ) : null}
+            {canViewMachinery ? (
+              <Link
+                href="/machinery"
+                className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-[#111318] px-4 py-3 text-sm font-medium text-zinc-200 transition-colors hover:border-white/[0.16] hover:bg-[#161920]"
+              >
+                <span className="flex items-center gap-2">
+                  <Truck className="h-4 w-4 text-violet-400" />
+                  Machinery &amp; Timesheets
+                </span>
+                <ArrowRight className="h-4 w-4 text-zinc-500" />
+              </Link>
+            ) : null}
+            {canViewReports ? (
+              <Link
+                href="/reports"
+                className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-[#111318] px-4 py-3 text-sm font-medium text-zinc-200 transition-colors hover:border-white/[0.16] hover:bg-[#161920]"
+              >
+                <span className="flex items-center gap-2">
+                  <FileSpreadsheet className="h-4 w-4 text-violet-400" />
+                  Reporting Center
+                </span>
+                <ArrowRight className="h-4 w-4 text-zinc-500" />
+              </Link>
+            ) : null}
           </div>
 
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
@@ -445,94 +490,100 @@ export function DashboardView() {
 
             {/* Recent Activity & Recent Reports */}
             <div className="space-y-5">
-              <section className="rounded-lg border border-white/[0.08] bg-[#111318] p-5">
-                <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
-                  <h2 className="font-display text-sm font-semibold text-zinc-100">
-                    Recent Activity
-                  </h2>
-                  <Link
-                    href="/activity-log"
-                    className="text-xs font-medium text-violet-300 hover:text-violet-200"
-                  >
-                    View Audit Log
-                  </Link>
-                </div>
-                {data.recentActivity.length === 0 ? (
-                  <div className="py-6 text-center text-xs text-zinc-500">
-                    No activity recorded yet.
+              {canViewAudit ? (
+                <section className="rounded-lg border border-white/[0.08] bg-[#111318] p-5">
+                  <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
+                    <h2 className="font-display text-sm font-semibold text-zinc-100">
+                      Recent Activity
+                    </h2>
+                    <Link
+                      href="/activity-log"
+                      className="text-xs font-medium text-violet-300 hover:text-violet-200"
+                    >
+                      View Audit Log
+                    </Link>
                   </div>
-                ) : (
-                  <div className="mt-2 divide-y divide-white/[0.06]">
-                    {data.recentActivity.slice(0, 5).map((log) => (
-                      <div
-                        key={log._id}
-                        className="flex items-center justify-between py-2 text-xs"
-                      >
-                        <div className="min-w-0 pr-3">
-                          <span className="font-medium text-zinc-200">
-                            {log.actionType}
-                          </span>
-                          <span className="text-zinc-500">
-                            {' '}
-                            · {log.entityType} by {log.userName}
-                          </span>
-                        </div>
-                        <span className="font-mono-tabular text-zinc-500 whitespace-nowrap">
-                          {new Date(log.timestamp).toLocaleTimeString([], {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-
-              <section className="rounded-lg border border-white/[0.08] bg-[#111318] p-5">
-                <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
-                  <h2 className="font-display text-sm font-semibold text-zinc-100">
-                    Recent Reports
-                  </h2>
-                  <Link
-                    href="/reports"
-                    className="text-xs font-medium text-violet-300 hover:text-violet-200"
-                  >
-                    Reporting Center
-                  </Link>
-                </div>
-                {data.recentReports.length === 0 ? (
-                  <EmptyState
-                    title="No reports generated yet"
-                    description="Export daily attendance, distribution, or machinery timesheets from the Reporting Center."
-                  />
-                ) : (
-                  <div className="mt-2 divide-y divide-white/[0.06]">
-                    {data.recentReports.map((rep) => (
-                      <div
-                        key={rep._id}
-                        className="flex items-center justify-between py-2 text-xs"
-                      >
-                        <div className="min-w-0 pr-3">
-                          <div className="truncate font-medium text-zinc-100">
-                            {rep.title}
-                          </div>
-                          <div className="text-zinc-500 tabular-nums">
-                            {rep.operationalDate} · {rep.format.toUpperCase()} ·{' '}
-                            {rep.recordCount} rows
-                          </div>
-                        </div>
-                        <a
-                          href={`/api/reports/${rep._id}/download`}
-                          className="rounded border border-white/[0.08] bg-[#161920] px-2.5 py-1 font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
+                  {data.recentActivity.length === 0 ? (
+                    <div className="py-6 text-center text-xs text-zinc-500">
+                      No activity recorded yet.
+                    </div>
+                  ) : (
+                    <div className="mt-2 divide-y divide-white/[0.06]">
+                      {data.recentActivity.slice(0, 5).map((log) => (
+                        <div
+                          key={log._id}
+                          className="flex items-center justify-between py-2 text-xs"
                         >
-                          Download
-                        </a>
-                      </div>
-                    ))}
+                          <div className="min-w-0 pr-3">
+                            <span className="font-medium text-zinc-200">
+                              {log.actionType}
+                            </span>
+                            <span className="text-zinc-500">
+                              {' '}
+                              · {log.entityType} by {log.userName}
+                            </span>
+                          </div>
+                          <span className="font-mono-tabular text-zinc-500 whitespace-nowrap">
+                            {new Date(log.timestamp).toLocaleTimeString([], {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              ) : null}
+
+              {canViewReports ? (
+                <section className="rounded-lg border border-white/[0.08] bg-[#111318] p-5">
+                  <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
+                    <h2 className="font-display text-sm font-semibold text-zinc-100">
+                      Recent Reports
+                    </h2>
+                    <Link
+                      href="/reports"
+                      className="text-xs font-medium text-violet-300 hover:text-violet-200"
+                    >
+                      Reporting Center
+                    </Link>
                   </div>
-                )}
-              </section>
+                  {data.recentReports.length === 0 ? (
+                    <EmptyState
+                      title="No reports generated yet"
+                      description="Export daily attendance, distribution, or machinery timesheets from the Reporting Center."
+                    />
+                  ) : (
+                    <div className="mt-2 divide-y divide-white/[0.06]">
+                      {data.recentReports.map((rep) => (
+                        <div
+                          key={rep._id}
+                          className="flex items-center justify-between py-2 text-xs"
+                        >
+                          <div className="min-w-0 pr-3">
+                            <div className="truncate font-medium text-zinc-100">
+                              {rep.title}
+                            </div>
+                            <div className="text-zinc-500 tabular-nums">
+                              {rep.operationalDate} · {rep.format.toUpperCase()} ·{' '}
+                              {rep.recordCount} rows
+                            </div>
+                          </div>
+                          {canDownloadReports ? (
+                            <a
+                              href={`/api/reports/${rep._id}/download`}
+                              className="rounded border border-white/[0.08] bg-[#161920] px-2.5 py-1 font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
+                            >
+                              Download
+                            </a>
+                          ) : null}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              ) : null}
             </div>
           </div>
         </>

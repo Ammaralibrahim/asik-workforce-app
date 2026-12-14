@@ -37,6 +37,8 @@ import {
 } from '@/components/ui/DataStates';
 import { ConfirmationDialog, FormDialog } from '@/components/ui/Dialogs';
 import { PasteWorkersToGroupDialog } from '@/components/distribution/PasteWorkersToGroupDialog';
+import { AccessDeniedState } from '@/components/ui/PermissionGate';
+import { usePermissions } from '@/hooks/use-permissions';
 
 interface DistWorker {
   _id: string;
@@ -83,6 +85,7 @@ function DraggableWorkerCard({
   groups,
   onQuickAssign,
   onUnassign,
+  canManage,
 }: {
   worker: DistWorker;
   sourceGroupId: string | null;
@@ -91,10 +94,12 @@ function DraggableWorkerCard({
   groups: DistGroup[];
   onQuickAssign: (workerId: string, groupId: string | null) => void;
   onUnassign?: (workerId: string) => void;
+  canManage: boolean;
 }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: `worker:${worker._id}`,
     data: { worker, sourceGroupId },
+    disabled: !canManage,
   });
 
   const style = transform
@@ -111,7 +116,7 @@ function DraggableWorkerCard({
       )}
     >
       <div className="flex items-start gap-2">
-        {onToggleSelect ? (
+        {canManage && onToggleSelect ? (
           <input
             type="checkbox"
             checked={Boolean(selected)}
@@ -121,15 +126,17 @@ function DraggableWorkerCard({
           />
         ) : null}
 
-        <button
-          type="button"
-          {...listeners}
-          {...attributes}
-          aria-label={`Drag ${worker.arabicName}`}
-          className="mt-0.5 cursor-grab rounded p-0.5 text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200 active:cursor-grabbing"
-        >
-          <GripVertical className="h-3.5 w-3.5" />
-        </button>
+        {canManage ? (
+          <button
+            type="button"
+            {...listeners}
+            {...attributes}
+            aria-label={`Drag ${worker.arabicName}`}
+            className="mt-0.5 cursor-grab rounded p-0.5 text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200 active:cursor-grabbing"
+          >
+            <GripVertical className="h-3.5 w-3.5" />
+          </button>
+        ) : null}
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
@@ -149,7 +156,7 @@ function DraggableWorkerCard({
           </div>
         </div>
 
-        {sourceGroupId && onUnassign ? (
+        {canManage && sourceGroupId && onUnassign ? (
           <button
             type="button"
             onClick={() => onUnassign(worker._id)}
@@ -162,7 +169,7 @@ function DraggableWorkerCard({
       </div>
 
       {/* Quick one-click assignment selector for keyboard/fast operator workflow */}
-      {!sourceGroupId && groups.length > 0 ? (
+      {canManage && !sourceGroupId && groups.length > 0 ? (
         <div className="mt-2 flex items-center gap-1.5 border-t border-white/[0.06] pt-1.5">
           <ArrowRight className="h-3 w-3 shrink-0 text-zinc-500" />
           <select
@@ -214,6 +221,10 @@ export function DistributionView() {
   const operationalDate = useAppStore((s) => s.operationalDate);
   const notify = useAppStore((s) => s.notify);
   const setSyncStatus = useAppStore((s) => s.setSyncStatus);
+  const { can } = usePermissions();
+
+  const canView = can('workforce.distribution.view');
+  const canManage = can('workforce.distribution.manage');
 
   const [search, setSearch] = useState('');
   const [selectedUndistributed, setSelectedUndistributed] = useState<string[]>([]);
@@ -253,6 +264,7 @@ export function DistributionView() {
       }
       return res.data;
     },
+    enabled: canView,
     placeholderData: keepPreviousData,
   });
 
@@ -397,6 +409,7 @@ export function DistributionView() {
 
   const handleDragEnd = (event: DragEndEvent) => {
     setActiveDragWorker(null);
+    if (!canManage) return;
     const { active, over } = event;
     if (!over) return;
 
@@ -431,6 +444,29 @@ export function DistributionView() {
     );
   };
 
+  if (!canView) {
+    return (
+      <div className="space-y-5">
+        <PageHeader
+          meta={
+            <>
+              <span>Daily Workforce Allocation</span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono-tabular">{operationalDate}</span>
+            </>
+          }
+          title="Workforce Distribution"
+          description="Assign present workers to responsible engineers or supervisors via drag-and-drop or bulk selection."
+        />
+        <AccessDeniedState
+          title="Distribution Access Restricted"
+          description="You do not have permission to view daily workforce distribution."
+          requiredPermission="workforce.distribution.view"
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -444,35 +480,37 @@ export function DistributionView() {
         title="Workforce Distribution"
         description="Assign present workers to responsible engineers or supervisors via drag-and-drop or bulk selection."
         actions={
-          <div className="flex items-center gap-2">
-            {data && data.groups.length > 0 ? (
+          canManage ? (
+            <div className="flex items-center gap-2">
+              {data && data.groups.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPasteTargetGroup(data.groups[0] || null);
+                    setPasteModalOpen(true);
+                  }}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.1] bg-[#161920] px-3.5 text-xs font-medium text-zinc-200 hover:border-violet-500/50 hover:bg-white/[0.06] hover:text-white whitespace-nowrap transition-colors"
+                >
+                  <ClipboardPaste className="h-3.5 w-3.5 text-violet-400" />
+                  Paste List
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={() => {
-                  setPasteTargetGroup(data.groups[0] || null);
-                  setPasteModalOpen(true);
+                  setEditingGroup(null);
+                  setGroupName('');
+                  setResponsiblePerson('');
+                  setGroupNotes('');
+                  setGroupModalOpen(true);
                 }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.1] bg-[#161920] px-3.5 text-xs font-medium text-zinc-200 hover:border-violet-500/50 hover:bg-white/[0.06] hover:text-white whitespace-nowrap transition-colors"
+                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-3.5 text-xs font-medium text-white hover:bg-violet-500 whitespace-nowrap"
               >
-                <ClipboardPaste className="h-3.5 w-3.5 text-violet-400" />
-                Paste List
+                <Plus className="h-3.5 w-3.5" />
+                Create Group
               </button>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => {
-                setEditingGroup(null);
-                setGroupName('');
-                setResponsiblePerson('');
-                setGroupNotes('');
-                setGroupModalOpen(true);
-              }}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-3.5 text-xs font-medium text-white hover:bg-violet-500 whitespace-nowrap"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Create Group
-            </button>
-          </div>
+            </div>
+          ) : null
         }
       />
 
@@ -555,7 +593,7 @@ export function DistributionView() {
                         {data.undistributedWorkers.filter(matchesSearch).length} available
                       </p>
                     </div>
-                    {data.undistributedWorkers.length > 0 ? (
+                    {canManage && data.undistributedWorkers.length > 0 ? (
                       <button
                         type="button"
                         onClick={() => {
@@ -575,7 +613,9 @@ export function DistributionView() {
                     ) : null}
                   </div>
 
-                  {selectedUndistributed.length > 0 && data.groups.length > 0 ? (
+                  {canManage &&
+                  selectedUndistributed.length > 0 &&
+                  data.groups.length > 0 ? (
                     <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-violet-500/30 bg-violet-500/10 p-2.5">
                       <span className="text-xs font-medium text-violet-200 tabular-nums">
                         {selectedUndistributed.length} selected:
@@ -620,6 +660,7 @@ export function DistributionView() {
                             onToggleSelect={toggleSelectWorker}
                             groups={data.groups}
                             onQuickAssign={handleAssignWorker}
+                            canManage={canManage}
                           />
                         ))
                     )}
@@ -633,19 +674,21 @@ export function DistributionView() {
                       title="No distribution groups for this date"
                       description="Create a supervisor group, then drag or bulk-assign present workers."
                       action={
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingGroup(null);
-                            setGroupName('');
-                            setResponsiblePerson('');
-                            setGroupNotes('');
-                            setGroupModalOpen(true);
-                          }}
-                          className="rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500"
-                        >
-                          Create First Group
-                        </button>
+                        canManage ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingGroup(null);
+                              setGroupName('');
+                              setResponsiblePerson('');
+                              setGroupNotes('');
+                              setGroupModalOpen(true);
+                            }}
+                            className="rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500"
+                          >
+                            Create First Group
+                          </button>
+                        ) : undefined
                       }
                     />
                   ) : (
@@ -680,58 +723,60 @@ export function DistributionView() {
                                   ) : null}
                                 </div>
                               </div>
-                              <div className="flex shrink-0 items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setPasteTargetGroup(group);
-                                    setPasteModalOpen(true);
-                                  }}
-                                  title={`Paste worker list into ${group.responsiblePerson}`}
-                                  className="inline-flex items-center gap-1 rounded bg-white/[0.06] px-2 py-1 text-[11px] font-medium text-zinc-300 hover:bg-violet-600 hover:text-white transition-colors"
-                                >
-                                  <ClipboardPaste className="h-3 w-3 text-violet-400" />
-                                  <span>Paste List</span>
-                                </button>
-                                {group.workers.length > 0 ? (
+                              {canManage ? (
+                                <div className="flex shrink-0 items-center gap-1">
                                   <button
                                     type="button"
-                                    onClick={() => setBulkRemoveGroupTarget(group)}
-                                    title="Unassign all workers in group"
-                                    className="rounded px-2 py-1 text-[11px] font-medium text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100"
+                                    onClick={() => {
+                                      setPasteTargetGroup(group);
+                                      setPasteModalOpen(true);
+                                    }}
+                                    title={`Paste worker list into ${group.responsiblePerson}`}
+                                    className="inline-flex items-center gap-1 rounded bg-white/[0.06] px-2 py-1 text-[11px] font-medium text-zinc-300 hover:bg-violet-600 hover:text-white transition-colors"
                                   >
-                                    Clear
+                                    <ClipboardPaste className="h-3 w-3 text-violet-400" />
+                                    <span>Paste List</span>
                                   </button>
-                                ) : null}
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingGroup(group);
-                                    setGroupName(group.name);
-                                    setResponsiblePerson(group.responsiblePerson);
-                                    setGroupNotes(group.notes);
-                                    setGroupModalOpen(true);
-                                  }}
-                                  title="Edit Group"
-                                  className="rounded p-1 text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100"
-                                >
-                                  <Edit3 className="h-3.5 w-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setDeleteGroupTarget(group)}
-                                  title="Remove Group"
-                                  className="rounded p-1 text-zinc-400 hover:bg-rose-500/15 hover:text-rose-300"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              </div>
+                                  {group.workers.length > 0 ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => setBulkRemoveGroupTarget(group)}
+                                      title="Unassign all workers in group"
+                                      className="rounded px-2 py-1 text-[11px] font-medium text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100"
+                                    >
+                                      Clear
+                                    </button>
+                                  ) : null}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingGroup(group);
+                                      setGroupName(group.name);
+                                      setResponsiblePerson(group.responsiblePerson);
+                                      setGroupNotes(group.notes);
+                                      setGroupModalOpen(true);
+                                    }}
+                                    title="Edit Group"
+                                    className="rounded p-1 text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100"
+                                  >
+                                    <Edit3 className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setDeleteGroupTarget(group)}
+                                    title="Remove Group"
+                                    className="rounded p-1 text-zinc-400 hover:bg-rose-500/15 hover:text-rose-300"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              ) : null}
                             </div>
 
                             <div className="mt-3 min-h-[120px] flex-1 space-y-2">
                               {visibleWorkers.length === 0 ? (
                                 <div className="flex h-28 items-center justify-center rounded-md border border-dashed border-white/[0.1] text-xs text-zinc-500">
-                                  Drop workers here
+                                  {canManage ? 'Drop workers here' : 'No workers assigned'}
                                 </div>
                               ) : (
                                 visibleWorkers.map((w) => (
@@ -742,6 +787,7 @@ export function DistributionView() {
                                     groups={data.groups}
                                     onQuickAssign={handleAssignWorker}
                                     onUnassign={(wId) => handleAssignWorker(wId, null)}
+                                    canManage={canManage}
                                   />
                                 ))
                               )}

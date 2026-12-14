@@ -44,7 +44,7 @@ interface MachineryTimelineProps {
   loadingMore: boolean;
   highlightedDate?: string | null;
   onLoadMore: () => void;
-  onEditRecord: (record: MachineryDailyRecordDTO) => void;
+  onEditRecord?: (record: MachineryDailyRecordDTO) => void;
 }
 
 function getMarkerAppearance(status: TimelineDateEvent['primaryStatus']) {
@@ -513,14 +513,16 @@ export function MachineryTimeline({
                                               <ExternalLink className="h-3 w-3" />
                                               Open Daily Sheet ({r.operationalDate})
                                             </Link>
-                                            <button
-                                              type="button"
-                                              onClick={() => onEditRecord(r)}
-                                              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-violet-600 px-3 text-xs font-medium text-white hover:bg-violet-500"
-                                            >
-                                              <Edit3 className="h-3 w-3" />
-                                              Edit Record
-                                            </button>
+                                            {onEditRecord ? (
+                                              <button
+                                                type="button"
+                                                onClick={() => onEditRecord(r)}
+                                                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-violet-600 px-3 text-xs font-medium text-white hover:bg-violet-500"
+                                              >
+                                                <Edit3 className="h-3 w-3" />
+                                                Edit Record
+                                              </button>
+                                            ) : null}
                                           </div>
                                         </div>
                                       </div>

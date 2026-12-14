@@ -53,11 +53,75 @@ export interface ValidationIssue {
   actionHref?: string;
 }
 
+export type UserAccountStatus = 'active' | 'inactive' | 'suspended';
+
 export interface UserSession {
   userId: string;
   email: string;
   name: string;
   role: 'admin' | 'operator';
+  roleId?: string;
+  roleSlug?: string;
+  roleName?: string;
+  status?: UserAccountStatus;
+  authorizationVersion?: number;
+  sessionVersion?: number;
+  mustResetPassword?: boolean;
+}
+
+export interface RoleDTO {
+  _id: string;
+  name: string;
+  slug: string;
+  description: string;
+  permissions: string[];
+  isSystemRole: boolean;
+  isProtected: boolean;
+  isActive: boolean;
+  assignedUsersCount?: number;
+  enabledPermissionsCount?: number;
+  createdBy?: string | null;
+  updatedBy?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UserPermissionOverrideDTO {
+  _id?: string;
+  userId: string;
+  permission: string;
+  effect: 'ALLOW' | 'DENY';
+  reason: string;
+  grantedBy: string;
+  updatedAt?: string;
+}
+
+export interface EffectivePermissionEntryDTO {
+  permission: string;
+  granted: boolean;
+  source: 'super_admin_policy' | 'role_inherited' | 'user_allow' | 'user_deny' | 'not_granted';
+  inheritedFromRole: boolean;
+  overrideEffect: 'ALLOW' | 'DENY' | null;
+  overrideReason?: string;
+}
+
+export interface ManagedUserDTO {
+  _id: string;
+  name: string;
+  email: string;
+  role: 'admin' | 'operator';
+  roleId: string;
+  roleName: string;
+  roleSlug: string;
+  isSuperAdmin: boolean;
+  isActive: boolean;
+  status: UserAccountStatus;
+  authorizationVersion: number;
+  mustResetPassword: boolean;
+  lastLoginAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  overridesCount?: number;
 }
 
 export interface WorkerDTO {

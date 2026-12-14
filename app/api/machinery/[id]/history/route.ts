@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { Types } from 'mongoose';
 import { connectToDatabase } from '@/lib/db/mongoose';
 import { MachineryDailyRecordModel, MachineryModel } from '@/lib/db/models/Machinery';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission } from '@/lib/rbac/engine';
 import { computeMachineryHistoryView } from '@/lib/reports/machinery-history-service';
 import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
 import type { MachineryDTO, MachineryDailyRecordDTO } from '@/types/domain';
@@ -75,8 +75,8 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, 'machinery.history.view');
+    if ('errorResponse' in resolved) return resolved.errorResponse;
 
     const { id } = await context.params;
     if (!Types.ObjectId.isValid(id)) {

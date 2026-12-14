@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { connectToDatabase } from '@/lib/db/mongoose';
 import { AttendanceModel } from '@/lib/db/models/Attendance';
 import { DistributionAssignmentModel } from '@/lib/db/models/Distribution';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission } from '@/lib/rbac/engine';
 import { attendanceUpdateSchema } from '@/lib/validation/schemas';
 import { recordActivityLog } from '@/lib/audit';
 import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
@@ -12,8 +12,9 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, 'workforce.attendance.update');
+    if ('errorResponse' in resolved) return resolved.errorResponse;
+    const { auth } = resolved;
 
     await connectToDatabase();
     const { id } = await context.params;
@@ -68,7 +69,10 @@ export async function PATCH(
       actionType: 'ATTENDANCE_UPDATED',
       entityType: 'Attendance',
       entityId: String(record._id),
+      module: 'workforce',
+      roleName: auth.roleName,
       operationalDate: record.operationalDate,
+      req,
       previousValues: prevSnapshot,
       newValues: {
         status: record.status,
@@ -90,8 +94,9 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, 'workforce.attendance.delete');
+    if ('errorResponse' in resolved) return resolved.errorResponse;
+    const { auth } = resolved;
 
     await connectToDatabase();
     const { id } = await context.params;
@@ -111,7 +116,10 @@ export async function DELETE(
       actionType: 'ATTENDANCE_DELETED',
       entityType: 'Attendance',
       entityId: String(record._id),
+      module: 'workforce',
+      roleName: auth.roleName,
       operationalDate: record.operationalDate,
+      req,
       previousValues: {
         workerId: String(record.workerId),
         status: record.status,

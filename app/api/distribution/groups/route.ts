@@ -1,15 +1,16 @@
 import { NextRequest } from 'next/server';
 import { connectToDatabase } from '@/lib/db/mongoose';
 import { DistributionGroupModel } from '@/lib/db/models/Distribution';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission } from '@/lib/rbac/engine';
 import { distributionGroupCreateSchema } from '@/lib/validation/schemas';
 import { recordActivityLog } from '@/lib/audit';
 import { apiSuccess, handleRouteError } from '@/lib/api-helpers';
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, 'workforce.distribution.manage');
+    if ('errorResponse' in resolved) return resolved.errorResponse;
+    const { auth } = resolved;
 
     await connectToDatabase();
     const body = await req.json();
@@ -34,7 +35,10 @@ export async function POST(req: NextRequest) {
       actionType: 'DISTRIBUTION_GROUP_CREATED',
       entityType: 'DistributionGroup',
       entityId: String(group._id),
+      module: 'workforce',
+      roleName: auth.roleName,
       operationalDate: parsed.operationalDate,
+      req,
       newValues: {
         name: group.name,
         responsiblePerson: group.responsiblePerson,

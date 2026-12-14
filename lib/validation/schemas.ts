@@ -208,3 +208,70 @@ export const settingsUpdateSchema = z.object({
   reportHeaderNote: z.string().trim().max(300).optional(),
   preparedByDefault: z.string().trim().max(120).optional(),
 });
+
+// ==========================================
+// Dynamic RBAC & User Access Management
+// ==========================================
+
+export const userAccountStatusSchema = z.enum(['active', 'inactive', 'suspended']);
+
+export const rbacCreateUserSchema = z.object({
+  name: z.string().trim().min(2, 'Full name must be at least 2 characters').max(100),
+  email: z.string().trim().email('Valid email address required').max(120),
+  password: z
+    .string()
+    .min(10, 'Initial password must be at least 10 characters')
+    .max(128),
+  roleId: z.string().min(1, 'Assigned role is required'),
+  status: userAccountStatusSchema.default('active'),
+  mustResetPassword: z.boolean().optional().default(true),
+  reason: z.string().trim().max(300).optional(),
+});
+
+export const rbacUpdateUserSchema = z.object({
+  name: z.string().trim().min(2).max(100).optional(),
+  email: z.string().trim().email().max(120).optional(),
+  roleId: z.string().min(1).optional(),
+  status: userAccountStatusSchema.optional(),
+  mustResetPassword: z.boolean().optional(),
+  reason: z.string().trim().max(300).optional(),
+});
+
+export const rbacOverrideItemSchema = z.object({
+  permission: z.string().min(1),
+  effect: z.enum(['ALLOW', 'DENY', 'INHERIT']),
+  reason: z.string().trim().max(300).optional(),
+});
+
+export const rbacBatchOverridesSchema = z.object({
+  overrides: z.array(rbacOverrideItemSchema).min(1).max(200),
+  reason: z.string().trim().max(300).optional(),
+});
+
+export const rbacResetPasswordSchema = z.object({
+  temporaryPassword: z
+    .string()
+    .min(10, 'Temporary password must be at least 10 characters')
+    .max(128)
+    .optional(),
+  mustResetPassword: z.boolean().optional().default(true),
+  reason: z.string().trim().max(300).optional(),
+});
+
+export const rbacCreateRoleSchema = z.object({
+  name: z.string().trim().min(2, 'Role name must be at least 2 characters').max(80),
+  description: z.string().trim().max(400).optional().default(''),
+  permissions: z.array(z.string().min(1)).default([]),
+  isActive: z.boolean().optional().default(true),
+  duplicateFromRoleId: z.string().optional(),
+  reason: z.string().trim().max(300).optional(),
+});
+
+export const rbacUpdateRoleSchema = z.object({
+  name: z.string().trim().min(2).max(80).optional(),
+  description: z.string().trim().max(400).optional(),
+  permissions: z.array(z.string().min(1)).optional(),
+  isActive: z.boolean().optional(),
+  reason: z.string().trim().max(300).optional(),
+});
+

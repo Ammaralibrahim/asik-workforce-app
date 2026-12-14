@@ -16,11 +16,13 @@ import {
   ArrowUpRight,
 } from 'lucide-react';
 import { useAppStore } from '@/stores/app-store';
+import { usePermissions } from '@/hooks/use-permissions';
 import { apiFetch, downloadReportFile } from '@/lib/client-api';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/ui/PagePrimitives';
 import { DataTable, DataColumn } from '@/components/ui/DataTable';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/DataStates';
+import { AccessDeniedState } from '@/components/ui/PermissionGate';
 import type {
   AttendanceStatusFilter,
   DistributionStatusFilter,
@@ -126,6 +128,17 @@ export function ReportsView() {
   const operationalDate = useAppStore((s) => s.operationalDate);
   const setOperationalDate = useAppStore((s) => s.setOperationalDate);
   const notify = useAppStore((s) => s.notify);
+  const { can, canAny } = usePermissions();
+
+  const canAccessReports = canAny([
+    'reports.center.view',
+    'reports.center.preview',
+    'reports.center.generate',
+  ]);
+  const canViewArchive = can('reports.center.view');
+  const canPreview = can('reports.center.preview');
+  const canGenerate = can('reports.center.generate');
+  const canDownload = can('reports.center.download');
 
   const [selectedType, setSelectedType] = useState<ReportType>('daily_distribution');
   const [customDateRangeEnd, setCustomDateRangeEnd] = useState<string>('');
@@ -150,6 +163,7 @@ export function ReportsView() {
 
   const archiveQuery = useQuery({
     queryKey: ['reports'],
+    enabled: canViewArchive,
     queryFn: async () => {
       const res = await apiFetch<{ reports: GeneratedReportSummary[] }>('/api/reports');
       if (!res.ok || !res.data) {
@@ -162,6 +176,7 @@ export function ReportsView() {
 
   const timesheetsQuery = useQuery({
     queryKey: ['timesheets'],
+    enabled: canAccessReports && can('machinery.timesheets.view'),
     queryFn: async () => {
       const res = await apiFetch<{ timesheets: MachineryTimesheetDTO[] }>('/api/timesheets');
       if (!res.ok || !res.data) return [];
@@ -172,6 +187,7 @@ export function ReportsView() {
 
   const machineryQuery = useQuery({
     queryKey: ['machinery', 'registry'],
+    enabled: canAccessReports && can('machinery.fleet.view'),
     queryFn: async () => {
       const res = await apiFetch<{
         machines: MachineryDTO[];
@@ -185,6 +201,7 @@ export function ReportsView() {
 
   const distributionQuery = useQuery({
     queryKey: ['distribution', operationalDate],
+    enabled: canAccessReports && can('workforce.distribution.view'),
     queryFn: async () => {
       const res = await apiFetch<{ groups: DistributionGroupSummaryItem[] }>(
         `/api/distribution?date=${encodeURIComponent(operationalDate)}`
@@ -452,6 +469,9 @@ export function ReportsView() {
       header: 'Action',
       align: 'right',
       render: (r) => {
+        if (!canDownload) {
+          return <span className="text-[11px] text-zinc-500">Restricted</span>;
+        }
         const isDownloading = downloadingArchiveId === r._id;
         return (
           <button
@@ -499,6 +519,19 @@ export function ReportsView() {
         })}
       </tr>
     ));
+
+  if (!canAccessReports) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          meta={<span>Official Management Reports · XLSX &amp; Arabic-RTL PDF</span>}
+          title="Reporting Center"
+          description="Preview reconciled database reports, inspect validation exceptions, export genuine Excel or PDF documents, and redownload snapshots."
+        />
+        <AccessDeniedState requiredPermission="reports.center.view" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -738,47 +771,53 @@ export function ReportsView() {
             ) : null}
 
             <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.08] pt-3.5">
-              <button
-                type="button"
-                disabled={previewLoading || exportingFormat !== null}
-                onClick={handlePreview}
-                className="inline-flex h-9 min-w-[132px] items-center justify-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-60 transition-colors"
-              >
-                {previewLoading ? (
-                  <LoaderCircle className="h-3.5 w-3.5 animate-spin text-violet-400" />
-                ) : (
-                  <Eye className="h-3.5 w-3.5" />
-                )}
-                <span>{previewLoading ? 'Loading Preview...' : 'Preview Data'}</span>
-              </button>
+              {canPreview ? (
+                <button
+                  type="button"
+                  disabled={previewLoading || exportingFormat !== null}
+                  onClick={handlePreview}
+                  className="inline-flex h-9 min-w-[132px] items-center justify-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-60 transition-colors"
+                >
+                  {previewLoading ? (
+                    <LoaderCircle className="h-3.5 w-3.5 animate-spin text-violet-400" />
+                  ) : (
+                    <Eye className="h-3.5 w-3.5" />
+                  )}
+                  <span>{previewLoading ? 'Loading Preview...' : 'Preview Data'}</span>
+                </button>
+              ) : null}
 
-              <button
-                type="button"
-                disabled={exportingFormat !== null}
-                onClick={() => void handleGenerate('xlsx')}
-                className="inline-flex h-9 min-w-[134px] items-center justify-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3.5 text-xs font-medium text-emerald-300 hover:bg-emerald-500/15 disabled:opacity-60 transition-colors"
-              >
-                {exportingFormat === 'xlsx' ? (
-                  <LoaderCircle className="h-3.5 w-3.5 animate-spin text-violet-400" />
-                ) : (
-                  <FileSpreadsheet className="h-3.5 w-3.5" />
-                )}
-                <span>{exportingFormat === 'xlsx' ? 'Exporting Excel...' : 'Export Excel'}</span>
-              </button>
+              {canGenerate ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={exportingFormat !== null}
+                    onClick={() => void handleGenerate('xlsx')}
+                    className="inline-flex h-9 min-w-[134px] items-center justify-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3.5 text-xs font-medium text-emerald-300 hover:bg-emerald-500/15 disabled:opacity-60 transition-colors"
+                  >
+                    {exportingFormat === 'xlsx' ? (
+                      <LoaderCircle className="h-3.5 w-3.5 animate-spin text-violet-400" />
+                    ) : (
+                      <FileSpreadsheet className="h-3.5 w-3.5" />
+                    )}
+                    <span>{exportingFormat === 'xlsx' ? 'Exporting Excel...' : 'Export Excel'}</span>
+                  </button>
 
-              <button
-                type="button"
-                disabled={exportingFormat !== null}
-                onClick={() => void handleGenerate('pdf')}
-                className="inline-flex h-9 min-w-[122px] items-center justify-center gap-1.5 rounded-md bg-violet-600 px-3.5 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-60 transition-colors"
-              >
-                {exportingFormat === 'pdf' ? (
-                  <LoaderCircle className="h-3.5 w-3.5 animate-spin text-white" />
-                ) : (
-                  <Download className="h-3.5 w-3.5" />
-                )}
-                <span>{exportingFormat === 'pdf' ? 'Exporting PDF...' : 'Export PDF'}</span>
-              </button>
+                  <button
+                    type="button"
+                    disabled={exportingFormat !== null}
+                    onClick={() => void handleGenerate('pdf')}
+                    className="inline-flex h-9 min-w-[122px] items-center justify-center gap-1.5 rounded-md bg-violet-600 px-3.5 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-60 transition-colors"
+                  >
+                    {exportingFormat === 'pdf' ? (
+                      <LoaderCircle className="h-3.5 w-3.5 animate-spin text-white" />
+                    ) : (
+                      <Download className="h-3.5 w-3.5" />
+                    )}
+                    <span>{exportingFormat === 'pdf' ? 'Exporting PDF...' : 'Export PDF'}</span>
+                  </button>
+                </>
+              ) : null}
             </div>
           </div>
         </div>

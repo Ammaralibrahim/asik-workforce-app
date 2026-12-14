@@ -4,7 +4,7 @@ import {
   DistributionAssignmentModel,
   DistributionGroupModel,
 } from '@/lib/db/models/Distribution';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission } from '@/lib/rbac/engine';
 import { distributionGroupUpdateSchema } from '@/lib/validation/schemas';
 import { recordActivityLog } from '@/lib/audit';
 import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
@@ -14,8 +14,9 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, 'workforce.distribution.manage');
+    if ('errorResponse' in resolved) return resolved.errorResponse;
+    const { auth } = resolved;
 
     await connectToDatabase();
     const { id } = await context.params;
@@ -44,7 +45,10 @@ export async function PATCH(
       actionType: 'DISTRIBUTION_GROUP_UPDATED',
       entityType: 'DistributionGroup',
       entityId: String(group._id),
+      module: 'workforce',
+      roleName: auth.roleName,
       operationalDate: group.operationalDate,
+      req,
       previousValues: prev,
       newValues: {
         name: group.name,
@@ -64,8 +68,9 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, 'workforce.distribution.manage');
+    if ('errorResponse' in resolved) return resolved.errorResponse;
+    const { auth } = resolved;
 
     await connectToDatabase();
     const { id } = await context.params;
@@ -84,7 +89,10 @@ export async function DELETE(
       actionType: 'DISTRIBUTION_GROUP_DELETED',
       entityType: 'DistributionGroup',
       entityId: String(group._id),
+      module: 'workforce',
+      roleName: auth.roleName,
       operationalDate: group.operationalDate,
+      req,
       previousValues: {
         name: group.name,
         responsiblePerson: group.responsiblePerson,

@@ -32,6 +32,8 @@ import {
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { ConfirmationDialog, FormDialog } from '@/components/ui/Dialogs';
 import { ImportDialog } from '@/components/ui/OperationalControls';
+import { AccessDeniedState } from '@/components/ui/PermissionGate';
+import { usePermissions } from '@/hooks/use-permissions';
 import type { AttendanceStatus, WorkerDTO } from '@/types/domain';
 import type { ParsedWhatsAppRow } from '@/lib/whatsapp-parser';
 
@@ -86,6 +88,13 @@ export function AttendanceView() {
   const operationalDate = useAppStore((s) => s.operationalDate);
   const notify = useAppStore((s) => s.notify);
   const setSyncStatus = useAppStore((s) => s.setSyncStatus);
+  const { can } = usePermissions();
+
+  const canView = can('workforce.attendance.view');
+  const canCreate = can('workforce.attendance.create');
+  const canUpdate = can('workforce.attendance.update');
+  const canDelete = can('workforce.attendance.delete');
+  const canCreateWorker = can('workforce.workers.create');
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -129,6 +138,7 @@ export function AttendanceView() {
       }
       return res.data;
     },
+    enabled: canView,
     placeholderData: keepPreviousData,
   });
 
@@ -139,6 +149,7 @@ export function AttendanceView() {
       if (!res.ok || !res.data) return [];
       return res.data.workers;
     },
+    enabled: canView && canCreate,
     placeholderData: keepPreviousData,
   });
 
@@ -545,19 +556,22 @@ export function AttendanceView() {
     {
       key: 'status',
       header: 'Attendance Status',
-      render: (r) => (
-        <select
-          value={r.status}
-          onChange={(e) =>
-            handleInlineStatusChange(r, e.target.value as AttendanceStatus)
-          }
-          className={selectClass}
-        >
-          <option value="present">Present</option>
-          <option value="late">Late</option>
-          <option value="absent">Absent</option>
-        </select>
-      ),
+      render: (r) =>
+        canUpdate ? (
+          <select
+            value={r.status}
+            onChange={(e) =>
+              handleInlineStatusChange(r, e.target.value as AttendanceStatus)
+            }
+            className={selectClass}
+          >
+            <option value="present">Present</option>
+            <option value="late">Late</option>
+            <option value="absent">Absent</option>
+          </select>
+        ) : (
+          <StatusBadge status={r.status} />
+        ),
     },
     {
       key: 'distribution',
@@ -580,21 +594,25 @@ export function AttendanceView() {
           </span>
         ),
     },
-    {
-      key: 'actions',
-      header: 'Actions',
-      align: 'right',
-      render: (r) => (
-        <button
-          type="button"
-          onClick={() => setDeleteTarget(r)}
-          title="Remove attendance record"
-          className="rounded p-1.5 text-zinc-400 hover:bg-rose-500/15 hover:text-rose-300"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-        </button>
-      ),
-    },
+    ...(canDelete
+      ? [
+          {
+            key: 'actions',
+            header: 'Actions',
+            align: 'right' as const,
+            render: (r: EnrichedAttendanceRow) => (
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(r)}
+                title="Remove attendance record"
+                className="rounded p-1.5 text-zinc-400 hover:bg-rose-500/15 hover:text-rose-300"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            ),
+          },
+        ]
+      : []),
   ];
 
   const renderImportPreviewTable = (
@@ -684,7 +702,7 @@ export function AttendanceView() {
                         </optgroup>
                       </select>
 
-                      {!row.selectedWorkerId && !row.isDuplicateInPaste ? (
+                      {!row.selectedWorkerId && !row.isDuplicateInPaste && canCreateWorker ? (
                         isEditingThisNewName ? (
                           <div className="flex items-center gap-1.5">
                             <input
@@ -807,6 +825,29 @@ export function AttendanceView() {
     </div>
   );
 
+  if (!canView) {
+    return (
+      <div className="space-y-5">
+        <PageHeader
+          meta={
+            <>
+              <span>Authoritative Daily Workforce Availability</span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono-tabular">{operationalDate}</span>
+            </>
+          }
+          title="Daily Attendance — Morning T2"
+          description="Paste the morning WhatsApp roster for instant Arabic matching, or record attendance manually and via Excel."
+        />
+        <AccessDeniedState
+          title="Attendance Access Restricted"
+          description="You do not have permission to view daily attendance records."
+          requiredPermission="workforce.attendance.view"
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -820,24 +861,26 @@ export function AttendanceView() {
         title="Daily Attendance — Morning T2"
         description="Paste the morning WhatsApp roster for instant Arabic matching, or record attendance manually and via Excel."
         actions={
-          <>
-            <button
-              type="button"
-              onClick={() => setExcelOpen(true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
-            >
-              <Upload className="h-3.5 w-3.5" />
-              Excel Import
-            </button>
-            <button
-              type="button"
-              onClick={() => setManualOpen(true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-3.5 text-xs font-medium text-white hover:bg-violet-500 whitespace-nowrap"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Manual Entry
-            </button>
-          </>
+          canCreate ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setExcelOpen(true)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                Excel Import
+              </button>
+              <button
+                type="button"
+                onClick={() => setManualOpen(true)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-3.5 text-xs font-medium text-white hover:bg-violet-500 whitespace-nowrap"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Manual Entry
+              </button>
+            </>
+          ) : null
         }
       />
 
@@ -858,60 +901,62 @@ export function AttendanceView() {
       ) : null}
 
       {/* Prominent Inline Morning Attendance Paste Panel */}
-      <section className="rounded-lg border border-white/[0.08] bg-[#111318] p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
-          <div className="flex items-center gap-2">
-            <MessageSquareText className="h-4 w-4 text-violet-400" />
-            <div>
-              <h2 className="font-display text-sm font-semibold text-zinc-100">
-                Morning Attendance List (WhatsApp Paste)
-              </h2>
-              <p className="text-xs text-zinc-400">
-                Paste Arabic or English names line-by-line, process matches, add any unknown workers inline, then confirm.
-              </p>
+      {canCreate ? (
+        <section className="rounded-lg border border-white/[0.08] bg-[#111318] p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+            <div className="flex items-center gap-2">
+              <MessageSquareText className="h-4 w-4 text-violet-400" />
+              <div>
+                <h2 className="font-display text-sm font-semibold text-zinc-100">
+                  Morning Attendance List (WhatsApp Paste)
+                </h2>
+                <p className="text-xs text-zinc-400">
+                  Paste Arabic or English names line-by-line, process matches, add any unknown workers inline, then confirm.
+                </p>
+              </div>
             </div>
-          </div>
-          {waText.trim() ? (
-            <button
-              type="button"
-              onClick={handleClearPaste}
-              className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#161920] px-2.5 py-1 text-xs font-medium text-zinc-300 hover:bg-white/[0.06]"
-            >
-              <RotateCcw className="h-3 w-3" />
-              Clear List
-            </button>
-          ) : null}
-        </div>
-
-        <div className="space-y-3">
-          <textarea
-            dir="auto"
-            rows={4}
-            value={waText}
-            onChange={(e) => handleWaTextChange(e.target.value)}
-            placeholder={`مثال:\n1- أحمد محمد العلي\n2- محمود خالد السعيد 08:15 متأخر\n3- علي حسن غائب`}
-            className="font-arabic w-full rounded-md border border-white/[0.09] bg-[#0c0e12] p-3 text-sm leading-relaxed text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500/70 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
-          />
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs text-zinc-500">
-              {waText.trim()
-                ? 'Unsaved paste draft backed up locally in IndexedDB.'
-                : 'Conservative Arabic matching highlights ambiguous or unknown names for your confirmation.'}
-            </span>
-            <button
-              type="button"
-              disabled={waParsing || !waText.trim()}
-              onClick={handleParseWhatsApp}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-45"
-            >
-              {waParsing ? 'Processing...' : 'Process List'}
-            </button>
+            {waText.trim() ? (
+              <button
+                type="button"
+                onClick={handleClearPaste}
+                className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#161920] px-2.5 py-1 text-xs font-medium text-zinc-300 hover:bg-white/[0.06]"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Clear List
+              </button>
+            ) : null}
           </div>
 
-          {parsedRows.length > 0 ? renderImportPreviewTable(parsedRows, 'whatsapp') : null}
-        </div>
-      </section>
+          <div className="space-y-3">
+            <textarea
+              dir="auto"
+              rows={4}
+              value={waText}
+              onChange={(e) => handleWaTextChange(e.target.value)}
+              placeholder={`مثال:\n1- أحمد محمد العلي\n2- محمود خالد السعيد 08:15 متأخر\n3- علي حسن غائب`}
+              className="font-arabic w-full rounded-md border border-white/[0.09] bg-[#0c0e12] p-3 text-sm leading-relaxed text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500/70 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+            />
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="text-xs text-zinc-500">
+                {waText.trim()
+                  ? 'Unsaved paste draft backed up locally in IndexedDB.'
+                  : 'Conservative Arabic matching highlights ambiguous or unknown names for your confirmation.'}
+              </span>
+              <button
+                type="button"
+                disabled={waParsing || !waText.trim()}
+                onClick={handleParseWhatsApp}
+                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-45"
+              >
+                {waParsing ? 'Processing...' : 'Process List'}
+              </button>
+            </div>
+
+            {parsedRows.length > 0 ? renderImportPreviewTable(parsedRows, 'whatsapp') : null}
+          </div>
+        </section>
+      ) : null}
 
       <FilterBar>
         <SearchInput
@@ -948,13 +993,15 @@ export function AttendanceView() {
           title={`No attendance recorded for ${operationalDate}`}
           description="Only explicitly entered or imported records count. Paste a morning list above or record workers manually."
           action={
-            <button
-              type="button"
-              onClick={() => setManualOpen(true)}
-              className="rounded-md bg-violet-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-violet-500"
-            >
-              Manual Entry
-            </button>
+            canCreate ? (
+              <button
+                type="button"
+                onClick={() => setManualOpen(true)}
+                className="rounded-md bg-violet-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-violet-500"
+              >
+                Manual Entry
+              </button>
+            ) : undefined
           }
         />
       ) : (

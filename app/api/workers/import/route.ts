@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import ExcelJS from 'exceljs';
 import { connectToDatabase } from '@/lib/db/mongoose';
 import { WorkerModel } from '@/lib/db/models/Worker';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission } from '@/lib/rbac/engine';
 import { normalizeArabicStrict } from '@/lib/arabic';
 import { getDamascusToday } from '@/lib/timezone';
 import { recordActivityLog } from '@/lib/audit';
@@ -34,8 +34,9 @@ function cellText(val: ExcelJS.CellValue): string {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, 'workforce.workers.create');
+    if ('errorResponse' in resolved) return resolved.errorResponse;
+    const { auth } = resolved;
 
     await connectToDatabase();
     const contentType = req.headers.get('content-type') || '';
@@ -85,6 +86,9 @@ export async function POST(req: NextRequest) {
         actionType: 'WORKERS_EXCEL_IMPORTED',
         entityType: 'Worker',
         entityId: 'bulk_import',
+        module: 'workforce',
+        roleName: auth.roleName,
+        req,
         newValues: { insertedCount: inserted, skippedCount: skipped.length },
       });
 

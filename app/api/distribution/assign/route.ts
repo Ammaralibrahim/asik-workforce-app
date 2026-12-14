@@ -6,15 +6,16 @@ import {
   DistributionGroupModel,
 } from '@/lib/db/models/Distribution';
 import { WorkerModel } from '@/lib/db/models/Worker';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission } from '@/lib/rbac/engine';
 import { distributionAssignSchema } from '@/lib/validation/schemas';
 import { recordActivityLog } from '@/lib/audit';
 import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, 'workforce.distribution.manage');
+    if ('errorResponse' in resolved) return resolved.errorResponse;
+    const { auth } = resolved;
 
     await connectToDatabase();
     const body = await req.json();
@@ -37,7 +38,10 @@ export async function POST(req: NextRequest) {
         actionType: 'DISTRIBUTION_UNASSIGNED',
         entityType: 'DistributionAssignment',
         entityId: existing ? String(existing._id) : String(worker._id),
+        module: 'workforce',
+        roleName: auth.roleName,
         operationalDate: parsed.operationalDate,
+        req,
         previousValues: existing
           ? {
               workerCode: worker.workerCode,
@@ -103,7 +107,10 @@ export async function POST(req: NextRequest) {
       actionType: previous ? 'DISTRIBUTION_MOVED' : 'DISTRIBUTION_ASSIGNED',
       entityType: 'DistributionAssignment',
       entityId: String(assignment._id),
+      module: 'workforce',
+      roleName: auth.roleName,
       operationalDate: parsed.operationalDate,
+      req,
       previousValues: previous ? { groupId: String(previous.groupId) } : null,
       newValues: {
         workerCode: worker.workerCode,

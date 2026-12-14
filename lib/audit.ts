@@ -1,26 +1,78 @@
+import type { NextRequest } from 'next/server';
 import { ActivityLogModel } from '@/lib/db/models/ActivityLog';
 import type { UserSession } from '@/types/domain';
 
-const REDACTED_KEYS = new Set(['password', 'passwordHash', 'token', 'secret']);
+const REDACTED_KEYS = new Set([
+  'password',
+  'passwordhash',
+  'newpassword',
+  'currentpassword',
+  'temporarypassword',
+  'token',
+  'access_token',
+  'refresh_token',
+  'secret',
+  'jwt',
+  'cookie',
+  'authorization',
+  'apikey',
+  'api_key',
+  'mongodb_uri',
+]);
 
-function sanitizeForAudit(
+function sanitizeValue(val: unknown): unknown {
+  if (val === null || val === undefined) return val;
+  if (Array.isArray(val)) return val.map(sanitizeValue);
+  if (typeof val === 'object') {
+    const clean: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+      if (REDACTED_KEYS.has(k.toLowerCase())) continue;
+      clean[k] = sanitizeValue(v);
+    }
+    return clean;
+  }
+  return val;
+}
+
+export function sanitizeForAudit(
   obj?: Record<string, unknown> | null
 ): Record<string, unknown> | null {
   if (!obj) return null;
-  const clean: Record<string, unknown> = {};
-  for (const [key, val] of Object.entries(obj)) {
-    if (REDACTED_KEYS.has(key)) continue;
-    clean[key] = val;
-  }
-  return clean;
+  return sanitizeValue(obj) as Record<string, unknown>;
+}
+
+export function extractRequestContext(req?: NextRequest): {
+  ip?: string;
+  userAgent?: string;
+  method?: string;
+  path?: string;
+} | null {
+  if (!req) return null;
+  const ip =
+    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    req.headers.get('x-real-ip') ||
+    undefined;
+  const userAgent = req.headers.get('user-agent')?.slice(0, 180) || undefined;
+  return {
+    ip,
+    userAgent,
+    method: req.method,
+    path: req.nextUrl?.pathname,
+  };
 }
 
 export interface AuditEntryInput {
-  session: UserSession;
+  session: Pick<UserSession, 'userId' | 'name'>;
   actionType: string;
   entityType: string;
   entityId: string;
+  targetType?: string;
+  targetId?: string;
+  module?: string;
+  roleName?: string;
   operationalDate?: string;
+  reason?: string;
+  req?: NextRequest;
   previousValues?: Record<string, unknown> | null;
   newValues?: Record<string, unknown> | null;
 }
@@ -31,11 +83,18 @@ export interface AuditEntryInput {
 export async function recordActivityLog(entry: AuditEntryInput): Promise<void> {
   await ActivityLogModel.create({
     userId: entry.session.userId,
+    actorId: entry.session.userId,
     userName: entry.session.name,
     actionType: entry.actionType,
     entityType: entry.entityType,
+    targetType: entry.targetType || entry.entityType,
     entityId: entry.entityId,
+    targetId: entry.targetId || entry.entityId,
+    module: entry.module,
+    roleName: entry.roleName,
     operationalDate: entry.operationalDate,
+    reason: entry.reason,
+    requestContext: extractRequestContext(entry.req),
     previousValues: sanitizeForAudit(entry.previousValues),
     newValues: sanitizeForAudit(entry.newValues),
     timestamp: new Date(),

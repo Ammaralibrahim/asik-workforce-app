@@ -3,7 +3,7 @@ import { Types } from 'mongoose';
 import { endOfMonth, format, parseISO } from 'date-fns';
 import { connectToDatabase } from '@/lib/db/mongoose';
 import { MachineryDailyRecordModel, MachineryModel } from '@/lib/db/models/Machinery';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission } from '@/lib/rbac/engine';
 import { getOrCreateSettings } from '@/lib/settings-service';
 import { formatDamascusTimestamp } from '@/lib/timezone';
 import { buildMachineryHistoryReportDataset } from '@/lib/reports/machinery-history-service';
@@ -18,8 +18,9 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, 'machinery.history.export');
+    if ('errorResponse' in resolved) return resolved.errorResponse;
+    const { auth } = resolved;
 
     const { id } = await context.params;
     if (!Types.ObjectId.isValid(id)) {
@@ -113,7 +114,7 @@ export async function GET(
       projectName: settings.projectName,
       shiftName: settings.shiftName,
       generatedAtText: formatDamascusTimestamp(),
-      preparedBy: auth.session.name || settings.preparedByDefault,
+      preparedBy: auth.name || settings.preparedByDefault,
     });
 
     const safeCode = (machine.machineryCode || 'machinery').replace(/[^a-z0-9_-]/gi, '_');
@@ -165,6 +166,9 @@ export async function GET(
       actionType: 'MACHINERY_HISTORY_EXPORTED',
       entityType: 'Machinery',
       entityId: machine._id,
+      module: 'machinery',
+      roleName: auth.roleName,
+      req,
       newValues: {
         machineryCode: machine.machineryCode,
         machineryName: machine.name,

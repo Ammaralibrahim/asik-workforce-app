@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { connectToDatabase } from '@/lib/db/mongoose';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission } from '@/lib/rbac/engine';
 import { getOrCreateSettings } from '@/lib/settings-service';
 import { settingsUpdateSchema } from '@/lib/validation/schemas';
 import { recordActivityLog } from '@/lib/audit';
@@ -8,8 +8,15 @@ import { apiSuccess, handleRouteError } from '@/lib/api-helpers';
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, [
+      'settings.general.view',
+      'workforce.workers.view',
+      'workforce.workers.create',
+      'workforce.workers.update',
+      'machinery.fleet.view',
+      'reports.center.view',
+    ]);
+    if ('errorResponse' in resolved) return resolved.errorResponse;
 
     await connectToDatabase();
     const settings = await getOrCreateSettings();
@@ -21,8 +28,9 @@ export async function GET(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, 'settings.general.update');
+    if ('errorResponse' in resolved) return resolved.errorResponse;
+    const { auth } = resolved;
 
     await connectToDatabase();
     const body = await req.json();
@@ -51,15 +59,24 @@ export async function PATCH(req: NextRequest) {
       actionType: 'SETTINGS_UPDATED',
       entityType: 'ApplicationSettings',
       entityId: String(existing._id),
+      module: 'settings',
+      roleName: auth.roleName,
+      req,
       previousValues: {
         companyName: prevSnapshot.companyName,
         projectName: prevSnapshot.projectName,
+        shiftName: prevSnapshot.shiftName,
         timezone: prevSnapshot.timezone,
+        workerCategories: prevSnapshot.workerCategories,
+        machineryCategories: prevSnapshot.machineryCategories,
       },
       newValues: {
         companyName: existing.companyName,
         projectName: existing.projectName,
+        shiftName: existing.shiftName,
         timezone: existing.timezone,
+        workerCategories: existing.workerCategories,
+        machineryCategories: existing.machineryCategories,
       },
     });
 

@@ -1,14 +1,18 @@
 import { NextRequest } from 'next/server';
 import { connectToDatabase } from '@/lib/db/mongoose';
 import { MachineryDailyRecordModel, MachineryModel } from '@/lib/db/models/Machinery';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission } from '@/lib/rbac/engine';
 import { formatDayLabel, getDamascusToday, getWeekDates, isValidDateString } from '@/lib/timezone';
 import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, [
+      'machinery.daily.view',
+      'machinery.timesheets.view',
+      'machinery.timesheets.generate',
+    ]);
+    if ('errorResponse' in resolved) return resolved.errorResponse;
 
     await connectToDatabase();
     const { searchParams } = new URL(req.url);

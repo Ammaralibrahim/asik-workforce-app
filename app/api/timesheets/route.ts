@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { connectToDatabase } from '@/lib/db/mongoose';
 import { MachineryDailyRecordModel, MachineryModel } from '@/lib/db/models/Machinery';
 import { MachineryTimesheetModel } from '@/lib/db/models/MachineryTimesheet';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission } from '@/lib/rbac/engine';
 import { timesheetGenerateSchema } from '@/lib/validation/schemas';
 import { formatDayLabel, getWeekDates } from '@/lib/timezone';
 import { getOrCreateSettings } from '@/lib/settings-service';
@@ -11,8 +11,14 @@ import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, [
+      'machinery.timesheets.view',
+      'machinery.timesheets.generate',
+      'reports.center.view',
+      'reports.center.preview',
+      'reports.center.generate',
+    ]);
+    if ('errorResponse' in resolved) return resolved.errorResponse;
 
     await connectToDatabase();
     const { searchParams } = new URL(req.url);
@@ -34,8 +40,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, 'machinery.timesheets.generate');
+    if ('errorResponse' in resolved) return resolved.errorResponse;
+    const { auth } = resolved;
 
     await connectToDatabase();
     const body = await req.json();
@@ -175,7 +182,7 @@ export async function POST(req: NextRequest) {
       status: 'generated',
       totalWorkingMinutes,
       incompleteDaysCount,
-      preparedBy: parsed.preparedBy || auth.session.name || settings.preparedByDefault,
+      preparedBy: parsed.preparedBy || auth.name || settings.preparedByDefault,
       generatedAt: new Date(),
       dailyRows,
     });
@@ -185,7 +192,10 @@ export async function POST(req: NextRequest) {
       actionType: 'TIMESHEET_GENERATED',
       entityType: 'MachineryTimesheet',
       entityId: String(timesheet._id),
+      module: 'machinery',
+      roleName: auth.roleName,
       operationalDate: weekStartDate,
+      req,
       newValues: {
         timesheetCode: timesheet.timesheetCode,
         machineryCode: machine.machineryCode,

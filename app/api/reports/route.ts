@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { connectToDatabase } from '@/lib/db/mongoose';
 import { GeneratedReportModel } from '@/lib/db/models/GeneratedReport';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission, resolveAuthContext } from '@/lib/rbac/engine';
 import { operationalDateSchema } from '@/lib/validation/schemas';
 import { buildReportDataset } from '@/lib/reports/report-builder';
 import { renderDatasetToPdfBuffer } from '@/lib/reports/arabic-pdf';
@@ -36,8 +36,12 @@ const generateReportSchema = z.object({
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, [
+      'reports.center.view',
+      'reports.center.preview',
+      'reports.center.generate',
+    ]);
+    if ('errorResponse' in resolved) return resolved.errorResponse;
 
     await connectToDatabase();
     const reports = await GeneratedReportModel.find()
@@ -56,12 +60,27 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await resolveAuthContext(req);
+    if ('errorResponse' in resolved) return resolved.errorResponse;
+    const { auth } = resolved;
 
     await connectToDatabase();
     const body = await req.json();
     const parsed = generateReportSchema.parse(body);
+
+    const requiredPerm = parsed.previewOnly
+      ? 'reports.center.preview'
+      : 'reports.center.generate';
+    if (
+      !auth.permissionSet.has(requiredPerm) &&
+      !(parsed.previewOnly && auth.permissionSet.has('reports.center.generate'))
+    ) {
+      return apiError(
+        `Access denied. Missing required permission (${requiredPerm}).`,
+        403,
+        'FORBIDDEN'
+      );
+    }
 
     if (parsed.dateRangeEnd && parsed.dateRangeEnd < parsed.operationalDate) {
       return apiError(
@@ -81,7 +100,7 @@ export async function POST(req: NextRequest) {
       responsiblePerson: parsed.responsiblePerson,
       attendanceStatus: parsed.attendanceStatus,
       distributionStatus: parsed.distributionStatus,
-      preparedBy: auth.session.name,
+      preparedBy: auth.name,
     });
 
     if (parsed.previewOnly) {
@@ -135,8 +154,8 @@ export async function POST(req: NextRequest) {
       fileName,
       mimeType,
       recordCount: dataset.rows.length,
-      generatedBy: auth.session.userId,
-      generatedByName: auth.session.name,
+      generatedBy: auth.userId,
+      generatedByName: auth.name,
       snapshotPayload: dataset as unknown as Record<string, unknown>,
     });
 
@@ -145,7 +164,10 @@ export async function POST(req: NextRequest) {
       actionType: 'REPORT_GENERATED',
       entityType: 'GeneratedReport',
       entityId: String(saved._id),
+      module: 'reports',
+      roleName: auth.roleName,
       operationalDate: dataset.operationalDate,
+      req,
       newValues: {
         reportType: parsed.reportType,
         format: parsed.format,

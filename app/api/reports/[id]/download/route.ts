@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import { NextRequest, NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/db/mongoose';
 import { GeneratedReportModel } from '@/lib/db/models/GeneratedReport';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission } from '@/lib/rbac/engine';
 import { renderDatasetToPdfBuffer } from '@/lib/reports/arabic-pdf';
 import { renderDatasetToExcelBuffer } from '@/lib/reports/excel-generator';
 import type { ReportDataset } from '@/lib/reports/types';
@@ -24,8 +24,11 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, [
+      'reports.center.download',
+      'reports.center.generate',
+    ]);
+    if ('errorResponse' in resolved) return resolved.errorResponse;
 
     const { id } = await context.params;
     if (!mongoose.isValidObjectId(id)) {

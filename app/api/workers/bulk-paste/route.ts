@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { connectToDatabase } from '@/lib/db/mongoose';
 import { WorkerModel } from '@/lib/db/models/Worker';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission } from '@/lib/rbac/engine';
 import { normalizeArabicStrict } from '@/lib/arabic';
 import { getDamascusToday } from '@/lib/timezone';
 import { generateNextWorkerCodes } from '@/lib/code-generator';
@@ -48,8 +48,9 @@ function cleanLineToWorkerName(rawLine: string): string {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, 'workforce.workers.create');
+    if ('errorResponse' in resolved) return resolved.errorResponse;
+    const { auth } = resolved;
 
     await connectToDatabase();
     const body = await req.json();
@@ -172,6 +173,9 @@ export async function POST(req: NextRequest) {
         actionType: 'WORKERS_LIST_IMPORTED',
         entityType: 'Worker',
         entityId: 'bulk_paste',
+        module: 'workforce',
+        roleName: auth.roleName,
+        req,
         newValues: {
           insertedCount: docs.length,
           skippedCount,

@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { connectToDatabase } from '@/lib/db/mongoose';
 import { MachineryDailyRecordModel } from '@/lib/db/models/Machinery';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission } from '@/lib/rbac/engine';
 import { machineryDailyUpdateSchema } from '@/lib/validation/schemas';
 import { calculateMachineryWorkingMinutes } from '@/lib/machinery-calc';
 import { recordActivityLog } from '@/lib/audit';
@@ -12,8 +12,9 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, 'machinery.daily.update');
+    if ('errorResponse' in resolved) return resolved.errorResponse;
+    const { auth } = resolved;
 
     await connectToDatabase();
     const { id } = await context.params;
@@ -117,7 +118,10 @@ export async function PATCH(
       actionType: 'MACHINERY_DAILY_UPDATED',
       entityType: 'MachineryDailyRecord',
       entityId: String(record._id),
+      module: 'machinery',
+      roleName: auth.roleName,
       operationalDate: record.operationalDate,
+      req,
       previousValues: prevSnapshot,
       newValues: {
         dailyStatus: record.dailyStatus,
@@ -142,8 +146,9 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, 'machinery.daily.delete');
+    if ('errorResponse' in resolved) return resolved.errorResponse;
+    const { auth } = resolved;
 
     await connectToDatabase();
     const { id } = await context.params;
@@ -157,7 +162,10 @@ export async function DELETE(
       actionType: 'MACHINERY_DAILY_DELETED',
       entityType: 'MachineryDailyRecord',
       entityId: String(record._id),
+      module: 'machinery',
+      roleName: auth.roleName,
       operationalDate: record.operationalDate,
+      req,
       previousValues: {
         machineryId: String(record.machineryId),
         machineryName: record.machineryNameSnapshot,

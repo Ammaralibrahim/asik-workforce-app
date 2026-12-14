@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { connectToDatabase } from '@/lib/db/mongoose';
 import { MachineryModel } from '@/lib/db/models/Machinery';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission } from '@/lib/rbac/engine';
 import { machineryCreateSchema } from '@/lib/validation/schemas';
 import { generateNextMachineryCode } from '@/lib/code-generator';
 import { recordActivityLog } from '@/lib/audit';
@@ -9,8 +9,18 @@ import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, [
+      'machinery.fleet.view',
+      'machinery.daily.view',
+      'machinery.daily.create',
+      'machinery.daily.update',
+      'machinery.timesheets.view',
+      'machinery.timesheets.generate',
+      'reports.center.view',
+      'reports.center.preview',
+      'reports.center.generate',
+    ]);
+    if ('errorResponse' in resolved) return resolved.errorResponse;
 
     await connectToDatabase();
     const { searchParams } = new URL(req.url);
@@ -53,8 +63,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, 'machinery.fleet.create');
+    if ('errorResponse' in resolved) return resolved.errorResponse;
+    const { auth } = resolved;
 
     await connectToDatabase();
     const body = await req.json();
@@ -96,6 +107,9 @@ export async function POST(req: NextRequest) {
       actionType: 'MACHINERY_CREATED',
       entityType: 'Machinery',
       entityId: String(machine._id),
+      module: 'machinery',
+      roleName: auth.roleName,
+      req,
       newValues: {
         machineryCode: machine.machineryCode,
         name: machine.name,

@@ -3,7 +3,7 @@ import ExcelJS from 'exceljs';
 import { connectToDatabase } from '@/lib/db/mongoose';
 import { WorkerModel } from '@/lib/db/models/Worker';
 import { AttendanceModel } from '@/lib/db/models/Attendance';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission } from '@/lib/rbac/engine';
 import { matchArabicEmployeeName } from '@/lib/arabic';
 import { isValidDateString, getDamascusToday } from '@/lib/timezone';
 import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
@@ -27,8 +27,8 @@ function parseStatus(raw: string): AttendanceStatus {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, 'workforce.attendance.create');
+    if ('errorResponse' in resolved) return resolved.errorResponse;
 
     await connectToDatabase();
     const formData = await req.formData();

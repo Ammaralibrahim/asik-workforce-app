@@ -2,8 +2,9 @@
 
 import React, { useMemo, useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
-import { Eye } from 'lucide-react';
+import { Download, Eye, RotateCcw, ShieldCheck } from 'lucide-react';
 import { apiFetch } from '@/lib/client-api';
+import { usePermissions } from '@/hooks/use-permissions';
 import { formatDamascusTimestamp } from '@/lib/timezone';
 import { PageHeader } from '@/components/ui/PagePrimitives';
 import { DataTable, DataColumn, Pagination } from '@/components/ui/DataTable';
@@ -15,6 +16,7 @@ import {
   SearchInput,
 } from '@/components/ui/DataStates';
 import { FormDialog } from '@/components/ui/Dialogs';
+import { AccessDeniedState } from '@/components/ui/PermissionGate';
 
 interface ActivityRow {
   _id: string;
@@ -23,32 +25,78 @@ interface ActivityRow {
   actionType: string;
   entityType: string;
   entityId: string;
+  module?: string;
+  roleName?: string;
+  reason?: string;
   operationalDate?: string;
   previousValues?: Record<string, unknown> | null;
   newValues?: Record<string, unknown> | null;
+  requestContext?: {
+    ip?: string;
+    userAgent?: string;
+  };
   timestamp: string;
 }
 
 interface ActivityResponse {
   logs: ActivityRow[];
+  facets?: {
+    actors: Array<{ userId: string; userName: string }>;
+    roles: string[];
+    modules: string[];
+  };
   pagination: { page: number; totalPages: number; total: number };
 }
 
 export function ActivityLogView() {
+  const { can } = usePermissions();
+  const canView = can('audit.logs.view');
+  const canExport = can('audit.logs.export');
+
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [entityType, setEntityType] = useState('all');
-  const [dateFilter, setDateFilter] = useState('');
+  const [moduleFilter, setModuleFilter] = useState('all');
+  const [userIdFilter, setUserIdFilter] = useState('all');
+  const [roleFilter, setRoleFilter] = useState('all');
+  const [actionFilter, setActionFilter] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const [inspectLog, setInspectLog] = useState<ActivityRow | null>(null);
 
-  const logsQuery = useQuery({
-    queryKey: ['activity-log', page, entityType, dateFilter, search],
-    queryFn: async () => {
-      const params = new URLSearchParams({ page: String(page), limit: '25' });
-      if (entityType !== 'all') params.set('entityType', entityType);
-      if (dateFilter) params.set('date', dateFilter);
-      if (search.trim()) params.set('search', search.trim());
+  const buildParams = (extra?: Record<string, string>) => {
+    const params = new URLSearchParams({
+      page: String(page),
+      limit: '25',
+      ...extra,
+    });
+    if (entityType !== 'all') params.set('entityType', entityType);
+    if (moduleFilter !== 'all') params.set('module', moduleFilter);
+    if (userIdFilter !== 'all') params.set('userId', userIdFilter);
+    if (roleFilter !== 'all') params.set('roleName', roleFilter);
+    if (actionFilter.trim()) params.set('actionType', actionFilter.trim());
+    if (startDate) params.set('startDate', startDate);
+    if (endDate) params.set('endDate', endDate);
+    if (search.trim()) params.set('search', search.trim());
+    return params;
+  };
 
+  const logsQuery = useQuery({
+    queryKey: [
+      'activity-log',
+      page,
+      entityType,
+      moduleFilter,
+      userIdFilter,
+      roleFilter,
+      actionFilter,
+      startDate,
+      endDate,
+      search,
+    ],
+    enabled: canView,
+    queryFn: async () => {
+      const params = buildParams();
       const res = await apiFetch<ActivityResponse>(`/api/activity-log?${params.toString()}`);
       if (!res.ok || !res.data) {
         throw new Error(res.error || 'Could not load activity log.');
@@ -59,8 +107,34 @@ export function ActivityLogView() {
   });
 
   const logs = useMemo(() => logsQuery.data?.logs ?? [], [logsQuery.data]);
+  const facets = logsQuery.data?.facets ?? { actors: [], roles: [], modules: [] };
   const totalPages = logsQuery.data?.pagination.totalPages ?? 1;
   const totalItems = logsQuery.data?.pagination.total ?? 0;
+
+  if (!canView) {
+    return (
+      <div className="space-y-5">
+        <PageHeader
+          meta={<span>Immutable Append-Only Audit Trail</span>}
+          title="Activity Log"
+          description="Operational and security audit trail."
+        />
+        <AccessDeniedState requiredPermission="audit.logs.view" />
+      </div>
+    );
+  }
+
+  const resetFilters = () => {
+    setSearch('');
+    setEntityType('all');
+    setModuleFilter('all');
+    setUserIdFilter('all');
+    setRoleFilter('all');
+    setActionFilter('');
+    setStartDate('');
+    setEndDate('');
+    setPage(1);
+  };
 
   const columns: DataColumn<ActivityRow>[] = [
     {
@@ -74,8 +148,15 @@ export function ActivityLogView() {
     },
     {
       key: 'user',
-      header: 'Operator',
-      render: (l) => <span className="font-medium text-zinc-100">{l.userName}</span>,
+      header: 'Actor & Role',
+      render: (l) => (
+        <div>
+          <div className="font-medium text-zinc-100">{l.userName}</div>
+          {l.roleName ? (
+            <div className="text-[11px] text-violet-300/80">{l.roleName}</div>
+          ) : null}
+        </div>
+      ),
     },
     {
       key: 'action',
@@ -87,21 +168,25 @@ export function ActivityLogView() {
       ),
     },
     {
-      key: 'entity',
-      header: 'Entity',
+      key: 'module',
+      header: 'Module / Entity',
       render: (l) => (
-        <span className="text-xs text-zinc-400">
-          {l.entityType} ({l.entityId.slice(-8)})
-        </span>
+        <div className="text-xs text-zinc-300">
+          <span>{l.module || 'system'}</span>
+          <span className="text-zinc-500">
+            {' '}
+            · {l.entityType} ({String(l.entityId || '').slice(-8)})
+          </span>
+        </div>
       ),
     },
     {
-      key: 'opDate',
-      header: 'Operational Date',
+      key: 'reason',
+      header: 'Reason / Date',
       render: (l) => (
-        <span className="font-mono-tabular text-xs text-zinc-400">
-          {l.operationalDate || '—'}
-        </span>
+        <div className="max-w-[220px] truncate text-xs text-zinc-400">
+          {l.reason || l.operationalDate || '—'}
+        </div>
       ),
     },
     {
@@ -121,13 +206,43 @@ export function ActivityLogView() {
     },
   ];
 
+  const csvUrl = `/api/activity-log/export?${buildParams({ format: 'csv' }).toString()}`;
+  const jsonUrl = `/api/activity-log/export?${buildParams({ format: 'json' }).toString()}`;
+
   return (
     <div className="space-y-5">
       <PageHeader
         meta={<span>Immutable Append-Only Audit Trail</span>}
         title="Activity Log"
-        description="Chronological operational audit trail tracking worker edits, attendance imports, distribution moves, machinery records, and reports."
+        description="Chronological operational and security audit trail tracking worker edits, attendance, machinery, roles, user access overrides, and authentication events."
+        actions={
+          canExport ? (
+            <div className="flex items-center gap-2">
+              <a
+                href={csvUrl}
+                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export CSV
+              </a>
+              <a
+                href={jsonUrl}
+                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export JSON
+              </a>
+            </div>
+          ) : null
+        }
       />
+
+      <div className="flex items-center gap-2 rounded-md border border-white/[0.06] bg-[#0c0e12] px-3.5 py-2 text-xs text-zinc-400">
+        <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-400" />
+        <span>
+          Audit logs are immutable and protected at the database layer. Credentials and secrets are automatically redacted.
+        </span>
+      </div>
 
       <FilterBar>
         <SearchInput
@@ -136,18 +251,69 @@ export function ActivityLogView() {
             setSearch(v);
             setPage(1);
           }}
-          placeholder="Search operator, action, or entity ID..."
-          className="min-w-[240px] flex-1"
+          placeholder="Search operator, role, action, reason, or entity ID..."
+          className="min-w-[220px] flex-1"
         />
+        <select
+          value={userIdFilter}
+          onChange={(e) => {
+            setUserIdFilter(e.target.value);
+            setPage(1);
+          }}
+          aria-label="Filter by actor"
+          className="h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs font-medium text-zinc-200 focus:border-violet-500/70 focus:outline-none"
+        >
+          <option value="all">All Actors</option>
+          {facets.actors.map((a) => (
+            <option key={a.userId} value={a.userId}>
+              {a.userName}
+            </option>
+          ))}
+        </select>
+        <select
+          value={moduleFilter}
+          onChange={(e) => {
+            setModuleFilter(e.target.value);
+            setPage(1);
+          }}
+          aria-label="Filter by module"
+          className="h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs font-medium text-zinc-200 focus:border-violet-500/70 focus:outline-none"
+        >
+          <option value="all">All Modules</option>
+          {facets.modules.map((m) => (
+            <option key={m} value={m}>
+              Module: {m}
+            </option>
+          ))}
+        </select>
+        <select
+          value={roleFilter}
+          onChange={(e) => {
+            setRoleFilter(e.target.value);
+            setPage(1);
+          }}
+          aria-label="Filter by role"
+          className="h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs font-medium text-zinc-200 focus:border-violet-500/70 focus:outline-none"
+        >
+          <option value="all">All Roles</option>
+          {facets.roles.map((r) => (
+            <option key={r} value={r}>
+              Role: {r}
+            </option>
+          ))}
+        </select>
         <select
           value={entityType}
           onChange={(e) => {
             setEntityType(e.target.value);
             setPage(1);
           }}
-          className="h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-xs font-medium text-zinc-200 focus:border-violet-500/70 focus:outline-none"
+          aria-label="Filter by entity type"
+          className="h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs font-medium text-zinc-200 focus:border-violet-500/70 focus:outline-none"
         >
           <option value="all">All Entities</option>
+          <option value="User">User &amp; Access</option>
+          <option value="Role">Role Definition</option>
           <option value="Worker">Worker</option>
           <option value="Attendance">Attendance</option>
           <option value="DistributionGroup">Distribution Group</option>
@@ -157,17 +323,37 @@ export function ActivityLogView() {
           <option value="MachineryTimesheet">Weekly Timesheet</option>
           <option value="GeneratedReport">Generated Report</option>
           <option value="ApplicationSettings">Settings</option>
-          <option value="User">User Auth</option>
         </select>
         <input
           type="date"
-          value={dateFilter}
+          value={startDate}
           onChange={(e) => {
-            setDateFilter(e.target.value);
+            setStartDate(e.target.value);
             setPage(1);
           }}
-          className="font-mono-tabular h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-xs text-zinc-200 focus:border-violet-500/70 focus:outline-none"
+          aria-label="Start date"
+          title="From date"
+          className="font-mono-tabular h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs text-zinc-200 focus:border-violet-500/70 focus:outline-none"
         />
+        <input
+          type="date"
+          value={endDate}
+          onChange={(e) => {
+            setEndDate(e.target.value);
+            setPage(1);
+          }}
+          aria-label="End date"
+          title="To date"
+          className="font-mono-tabular h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs text-zinc-200 focus:border-violet-500/70 focus:outline-none"
+        />
+        <button
+          type="button"
+          onClick={resetFilters}
+          className="inline-flex h-9 items-center gap-1 rounded-md border border-white/[0.09] bg-[#161920] px-2.5 text-xs text-zinc-300 hover:bg-white/[0.06]"
+        >
+          <RotateCcw className="h-3 w-3" />
+          Reset
+        </button>
       </FilterBar>
 
       {logsQuery.isLoading ? (
@@ -184,7 +370,7 @@ export function ActivityLogView() {
       ) : logs.length === 0 ? (
         <EmptyState
           title="No audit events match your filter"
-          description="Operational mutations across all modules automatically append immutable entries here."
+          description="Operational and security mutations across all modules automatically append immutable entries here."
         />
       ) : (
         <>
@@ -201,7 +387,7 @@ export function ActivityLogView() {
       <FormDialog
         open={Boolean(inspectLog)}
         onClose={() => setInspectLog(null)}
-        title="Audit Event Snapshot"
+        title="Immutable Audit Event Snapshot"
         maxWidthClass="max-w-xl"
       >
         {inspectLog ? (
@@ -214,20 +400,39 @@ export function ActivityLogView() {
                 </span>
               </div>
               <div>
-                <span className="text-zinc-500">Operator: </span>
+                <span className="text-zinc-500">Actor: </span>
                 <span className="font-medium text-zinc-100">{inspectLog.userName}</span>
               </div>
               <div>
-                <span className="text-zinc-500">Entity: </span>
-                <span className="text-zinc-200">{inspectLog.entityType}</span>
+                <span className="text-zinc-500">Actor Role: </span>
+                <span className="text-zinc-200">{inspectLog.roleName || '—'}</span>
               </div>
               <div>
-                <span className="text-zinc-500">Date: </span>
+                <span className="text-zinc-500">Module / Entity: </span>
+                <span className="text-zinc-200">
+                  {inspectLog.module || 'system'} · {inspectLog.entityType}
+                </span>
+              </div>
+              <div>
+                <span className="text-zinc-500">Operational Date: </span>
                 <span className="font-mono-tabular text-zinc-200">
                   {inspectLog.operationalDate || '—'}
                 </span>
               </div>
+              <div>
+                <span className="text-zinc-500">IP: </span>
+                <span className="font-mono-tabular text-zinc-400">
+                  {inspectLog.requestContext?.ip || '—'}
+                </span>
+              </div>
             </div>
+
+            {inspectLog.reason ? (
+              <div className="rounded-md border border-white/[0.08] bg-[#0c0e12] p-3">
+                <span className="text-zinc-500">Audit Reason: </span>
+                <span className="text-zinc-100">{inspectLog.reason}</span>
+              </div>
+            ) : null}
 
             {inspectLog.previousValues ? (
               <div>

@@ -28,6 +28,10 @@ export async function signSessionToken(session: UserSession): Promise<string> {
     email: session.email,
     name: session.name,
     role: session.role,
+    roleId: session.roleId,
+    roleSlug: session.roleSlug,
+    authorizationVersion: session.authorizationVersion ?? 1,
+    sessionVersion: session.sessionVersion ?? 1,
   })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
@@ -51,6 +55,16 @@ export async function verifySessionToken(token: string): Promise<UserSession | n
       email: payload.email,
       name: payload.name,
       role: payload.role,
+      roleId: typeof payload.roleId === 'string' ? payload.roleId : undefined,
+      roleSlug: typeof payload.roleSlug === 'string' ? payload.roleSlug : undefined,
+      authorizationVersion:
+        typeof payload.authorizationVersion === 'number'
+          ? payload.authorizationVersion
+          : undefined,
+      sessionVersion:
+        typeof payload.sessionVersion === 'number'
+          ? payload.sessionVersion
+          : undefined,
     };
   } catch {
     return null;

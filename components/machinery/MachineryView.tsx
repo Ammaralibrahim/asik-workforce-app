@@ -48,6 +48,8 @@ import {
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { ConfirmationDialog, FormDialog } from '@/components/ui/Dialogs';
 import { TimeField24 } from '@/components/ui/TimeField24';
+import { AccessDeniedState } from '@/components/ui/PermissionGate';
+import { usePermissions } from '@/hooks/use-permissions';
 import type {
   MachineryDTO,
   MachineryDailyRecordDTO,
@@ -130,8 +132,31 @@ export function MachineryView() {
   const queryClient = useQueryClient();
   const operationalDate = useAppStore((s) => s.operationalDate);
   const notify = useAppStore((s) => s.notify);
+  const { can, canAny } = usePermissions();
+
+  const canViewFleet = can('machinery.fleet.view');
+  const canCreateFleet = can('machinery.fleet.create');
+  const canUpdateFleet = can('machinery.fleet.update');
+  const canDeleteFleet = can('machinery.fleet.delete');
+  const canViewDaily = can('machinery.daily.view');
+  const canCreateDaily = can('machinery.daily.create');
+  const canUpdateDaily = can('machinery.daily.update');
+  const canDeleteDaily = can('machinery.daily.delete');
+  const canViewHistory = can('machinery.history.view');
+  const canViewTimesheets = can('machinery.timesheets.view');
+  const canGenerateTimesheets = can('machinery.timesheets.generate');
+  const canReviewTimesheets = can('machinery.timesheets.review');
+  const canExportDailyReport =
+    can('reports.center.generate') && can('reports.center.download');
+  const canExportTimesheet = canAny([
+    'machinery.timesheets.generate',
+    'reports.center.download',
+  ]);
+  const canViewAnyMachinery = canViewDaily || canViewFleet || canViewTimesheets;
 
   const [tab, setTab] = useState<TabKey>('daily');
+  const availableTabs: Array<{ id: TabKey; label: string }> = [];
+  // populated cleanly once counts are derived; determine activeTab safely below
 
   // Daily Filters
   const [search, setSearch] = useState('');
@@ -201,6 +226,7 @@ export function MachineryView() {
       }
       return res.data;
     },
+    enabled: canViewFleet || canCreateDaily,
     placeholderData: keepPreviousData,
   });
 
@@ -224,6 +250,7 @@ export function MachineryView() {
       }
       return res.data;
     },
+    enabled: canViewDaily,
     placeholderData: keepPreviousData,
   });
 
@@ -245,6 +272,7 @@ export function MachineryView() {
       }
       return res.data;
     },
+    enabled: canViewDaily || canViewTimesheets,
     placeholderData: keepPreviousData,
   });
 
@@ -257,6 +285,7 @@ export function MachineryView() {
       }
       return res.data.timesheets;
     },
+    enabled: canViewTimesheets,
     placeholderData: keepPreviousData,
   });
 
@@ -870,48 +899,96 @@ export function MachineryView() {
       header: 'Registry Status',
       render: (m) => <StatusBadge status={m.status} />,
     },
-    {
-      key: 'actions',
-      header: 'Actions',
-      align: 'right',
-      render: (m) => (
-        <div
-          className="inline-flex items-center gap-1"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <Link
-            href={`/machinery/${m._id}/history`}
-            title="Open Activity History"
-            className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2 py-1 text-[11px] font-medium text-violet-300 hover:bg-violet-500/15"
-          >
-            <History className="h-3 w-3" />
-            History
-          </Link>
-          <button
-            type="button"
-            onClick={() => openEditMachine(m)}
-            title="Edit Machine"
-            className="rounded p-1.5 text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100"
-          >
-            <Edit3 className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setDeleteMachineTarget(m)}
-            title="Delete Machine"
-            className="rounded p-1.5 text-zinc-400 hover:bg-rose-500/15 hover:text-rose-300"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      ),
-    },
+    ...(canViewHistory || canUpdateFleet || canDeleteFleet
+      ? [
+          {
+            key: 'actions',
+            header: 'Actions',
+            align: 'right' as const,
+            render: (m: MachineryDTO) => (
+              <div
+                className="inline-flex items-center gap-1"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {canViewHistory ? (
+                  <Link
+                    href={`/machinery/${m._id}/history`}
+                    title="Open Activity History"
+                    className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2 py-1 text-[11px] font-medium text-violet-300 hover:bg-violet-500/15"
+                  >
+                    <History className="h-3 w-3" />
+                    History
+                  </Link>
+                ) : null}
+                {canUpdateFleet ? (
+                  <button
+                    type="button"
+                    onClick={() => openEditMachine(m)}
+                    title="Edit Machine"
+                    className="rounded p-1.5 text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                  </button>
+                ) : null}
+                {canDeleteFleet ? (
+                  <button
+                    type="button"
+                    onClick={() => setDeleteMachineTarget(m)}
+                    title="Delete Machine"
+                    className="rounded p-1.5 text-zinc-400 hover:bg-rose-500/15 hover:text-rose-300"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                ) : null}
+              </div>
+            ),
+          },
+        ]
+      : []),
   ];
 
-  const isLoading = dailyQuery.isLoading || registryQuery.isLoading;
+  if (!canViewAnyMachinery) {
+    return (
+      <div className="space-y-5">
+        <PageHeader
+          meta={
+            <>
+              <span>Machinery Timesheet &amp; Fleet Operations</span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono-tabular">{operationalDate}</span>
+            </>
+          }
+          title="Machinery Operations"
+          description="Company-grouped daily working sheets with 24-hour Entry / Break 1 / Break 2 / Exit time logging and automated weekly totals."
+        />
+        <AccessDeniedState
+          title="Machinery Access Restricted"
+          description="You do not have permission to view machinery daily sheets, weekly timesheets, or the fleet registry."
+          requiredPermission="machinery.daily.view / machinery.fleet.view"
+        />
+      </div>
+    );
+  }
+
+  if (canViewDaily) {
+    availableTabs.push({ id: 'daily', label: `Daily Sheet (${dailyRecords.length})` });
+  }
+  if (canViewDaily || canViewTimesheets) {
+    availableTabs.push({ id: 'weekly', label: 'Weekly Timesheet' });
+  }
+  if (canViewFleet) {
+    availableTabs.push({ id: 'registry', label: `Registered Fleet (${machines.length})` });
+  }
+  const activeTab: TabKey = availableTabs.some((t) => t.id === tab)
+    ? tab
+    : availableTabs[0]?.id ?? 'daily';
+
+  const isLoading =
+    (canViewDaily && dailyQuery.isLoading) ||
+    ((canViewFleet || canCreateDaily) && registryQuery.isLoading);
   const queryError =
-    (dailyQuery.error instanceof Error && dailyQuery.error.message) ||
-    (registryQuery.error instanceof Error && registryQuery.error.message) ||
+    (canViewDaily && dailyQuery.error instanceof Error && dailyQuery.error.message) ||
+    (canViewFleet && registryQuery.error instanceof Error && registryQuery.error.message) ||
     null;
 
   return (
@@ -927,44 +1004,44 @@ export function MachineryView() {
         title="Machinery Operations"
         description="Company-grouped daily working sheets with 24-hour Entry / Break 1 / Break 2 / Exit time logging and automated weekly totals."
         actions={
-          <>
-            <button
-              type="button"
-              onClick={openCreateMachine}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Add Machinery
-            </button>
-            <button
-              type="button"
-              onClick={openCreateDaily}
-              disabled={machines.length === 0}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-3.5 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50 whitespace-nowrap"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Log Machine Row
-            </button>
-          </>
+          canCreateFleet || canCreateDaily ? (
+            <>
+              {canCreateFleet ? (
+                <button
+                  type="button"
+                  onClick={openCreateMachine}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Machinery
+                </button>
+              ) : null}
+              {canCreateDaily ? (
+                <button
+                  type="button"
+                  onClick={openCreateDaily}
+                  disabled={machines.length === 0}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-3.5 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50 whitespace-nowrap"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Log Machine Row
+                </button>
+              ) : null}
+            </>
+          ) : null
         }
       />
 
       {/* Segmented Dark Navigation Tabs */}
       <div className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#111318] p-1">
-        {(
-          [
-            { id: 'daily', label: `Daily Sheet (${dailyRecords.length})` },
-            { id: 'weekly', label: 'Weekly Timesheet' },
-            { id: 'registry', label: `Registered Fleet (${machines.length})` },
-          ] as const
-        ).map((item) => (
+        {availableTabs.map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={() => setTab(item.id)}
             className={cn(
               'rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap',
-              tab === item.id
+              activeTab === item.id
                 ? 'bg-violet-500/20 text-violet-200 border border-violet-500/30'
                 : 'text-zinc-400 hover:text-zinc-200 border border-transparent'
             )}
@@ -980,11 +1057,11 @@ export function MachineryView() {
         <ErrorState
           message={queryError}
           onRetry={() => {
-            void dailyQuery.refetch();
-            void registryQuery.refetch();
+            if (canViewDaily) void dailyQuery.refetch();
+            if (canViewFleet) void registryQuery.refetch();
           }}
         />
-      ) : tab === 'daily' ? (
+      ) : activeTab === 'daily' ? (
         <>
           {dailyQuery.data ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
@@ -1045,7 +1122,7 @@ export function MachineryView() {
               <option value="standby">Standby</option>
             </select>
             <div className="flex flex-wrap items-center gap-2 ml-auto">
-              {unloggedActiveMachines.length > 0 ? (
+              {canCreateDaily && unloggedActiveMachines.length > 0 ? (
                 <button
                   type="button"
                   disabled={populateActiveMutation.isPending}
@@ -1056,24 +1133,28 @@ export function MachineryView() {
                   Load Active Fleet ({unloggedActiveMachines.length})
                 </button>
               ) : null}
-              <button
-                type="button"
-                disabled={exporting || dailyRecords.length === 0}
-                onClick={() => void handleExportDailySheet('xlsx')}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-45 whitespace-nowrap"
-              >
-                <Download className="h-3.5 w-3.5 text-emerald-400" />
-                Sheet XLSX
-              </button>
-              <button
-                type="button"
-                disabled={exporting || dailyRecords.length === 0}
-                onClick={() => void handleExportDailySheet('pdf')}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-45 whitespace-nowrap"
-              >
-                <Download className="h-3.5 w-3.5 text-violet-400" />
-                Sheet PDF
-              </button>
+              {canExportDailyReport ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={exporting || dailyRecords.length === 0}
+                    onClick={() => void handleExportDailySheet('xlsx')}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-45 whitespace-nowrap"
+                  >
+                    <Download className="h-3.5 w-3.5 text-emerald-400" />
+                    Sheet XLSX
+                  </button>
+                  <button
+                    type="button"
+                    disabled={exporting || dailyRecords.length === 0}
+                    onClick={() => void handleExportDailySheet('pdf')}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-45 whitespace-nowrap"
+                  >
+                    <Download className="h-3.5 w-3.5 text-violet-400" />
+                    Sheet PDF
+                  </button>
+                </>
+              ) : null}
             </div>
           </FilterBar>
 
@@ -1083,14 +1164,16 @@ export function MachineryView() {
               description="Register machinery in your fleet, then load active machines onto today's sheet or add a single machine log."
               action={
                 machines.length === 0 ? (
-                  <button
-                    type="button"
-                    onClick={openCreateMachine}
-                    className="rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500"
-                  >
-                    Add First Machine
-                  </button>
-                ) : (
+                  canCreateFleet ? (
+                    <button
+                      type="button"
+                      onClick={openCreateMachine}
+                      className="rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500"
+                    >
+                      Add First Machine
+                    </button>
+                  ) : undefined
+                ) : canCreateDaily ? (
                   <div className="flex flex-wrap items-center justify-center gap-2">
                     {unloggedActiveMachines.length > 0 ? (
                       <button
@@ -1109,7 +1192,7 @@ export function MachineryView() {
                       Log Single Machine
                     </button>
                   </div>
-                )
+                ) : undefined
               }
             />
           ) : (
@@ -1180,7 +1263,9 @@ export function MachineryView() {
                               <th className="min-w-[160px] px-2 py-2">Notes</th>
                               <th className="w-24 px-3 py-2 text-right">Net Hrs</th>
                               <th className="w-28 px-2 py-2">Status</th>
-                              <th className="w-24 px-3 py-2 text-right">Actions</th>
+                              {canUpdateDaily || canDeleteDaily ? (
+                                <th className="w-24 px-3 py-2 text-right">Actions</th>
+                              ) : null}
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-white/[0.05]">
@@ -1210,22 +1295,29 @@ export function MachineryView() {
                                     {idx + 1}
                                   </td>
                                   <td className="px-3 py-2">
-                                    <Link
-                                      href={`/machinery/${rec.machineryId}/history`}
-                                      dir="auto"
-                                      className="font-medium text-zinc-100 leading-snug hover:text-violet-300 transition-colors"
-                                    >
-                                      {rec.machineryNameSnapshot || rec.machinery?.name || 'Unknown'}
-                                    </Link>
+                                    {canViewHistory ? (
+                                      <Link
+                                        href={`/machinery/${rec.machineryId}/history`}
+                                        dir="auto"
+                                        className="font-medium text-zinc-100 leading-snug hover:text-violet-300 transition-colors"
+                                      >
+                                        {rec.machineryNameSnapshot || rec.machinery?.name || 'Unknown'}
+                                      </Link>
+                                    ) : (
+                                      <span dir="auto" className="font-medium text-zinc-100 leading-snug">
+                                        {rec.machineryNameSnapshot || rec.machinery?.name || 'Unknown'}
+                                      </span>
+                                    )}
                                     <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-zinc-500">
                                       <select
+                                        disabled={!canUpdateDaily}
                                         value={eff.dailyStatus}
                                         onChange={(e) =>
                                           updateRowDraft(rec, {
                                             dailyStatus: e.target.value as MachineryDailyStatus,
                                           })
                                         }
-                                        className="rounded border border-white/[0.08] bg-[#0c0e12] px-1.5 py-0.5 text-[11px] text-zinc-300 focus:border-violet-500 focus:outline-none"
+                                        className="rounded border border-white/[0.08] bg-[#0c0e12] px-1.5 py-0.5 text-[11px] text-zinc-300 focus:border-violet-500 focus:outline-none disabled:opacity-60"
                                       >
                                         <option value="working">Working</option>
                                         <option value="maintenance">Maintenance</option>
@@ -1237,7 +1329,7 @@ export function MachineryView() {
                                           {rec.driverNameSnapshot}
                                         </span>
                                       ) : null}
-                                      {isWorking ? (
+                                      {isWorking && canUpdateDaily ? (
                                         <button
                                           type="button"
                                           title="Toggle overnight shift"
@@ -1263,7 +1355,7 @@ export function MachineryView() {
                                     <TimeField24
                                       ariaLabel="Entry time"
                                       value={eff.entryTime}
-                                      disabled={!isWorking}
+                                      disabled={!canUpdateDaily || !isWorking}
                                       onChange={(v) => updateRowDraft(rec, { entryTime: v })}
                                     />
                                   </td>
@@ -1271,7 +1363,7 @@ export function MachineryView() {
                                     <TimeField24
                                       ariaLabel="Break 1 time"
                                       value={eff.break1Time}
-                                      disabled={!isWorking}
+                                      disabled={!canUpdateDaily || !isWorking}
                                       onChange={(v) => updateRowDraft(rec, { break1Time: v })}
                                     />
                                   </td>
@@ -1279,7 +1371,7 @@ export function MachineryView() {
                                     <TimeField24
                                       ariaLabel="Break 2 time"
                                       value={eff.break2Time}
-                                      disabled={!isWorking}
+                                      disabled={!canUpdateDaily || !isWorking}
                                       onChange={(v) => updateRowDraft(rec, { break2Time: v })}
                                     />
                                   </td>
@@ -1287,7 +1379,7 @@ export function MachineryView() {
                                     <TimeField24
                                       ariaLabel="Exit time"
                                       value={eff.exitTime}
-                                      disabled={!isWorking}
+                                      disabled={!canUpdateDaily || !isWorking}
                                       onChange={(v) => updateRowDraft(rec, { exitTime: v })}
                                     />
                                   </td>
@@ -1295,12 +1387,13 @@ export function MachineryView() {
                                     <input
                                       type="text"
                                       dir="auto"
+                                      disabled={!canUpdateDaily}
                                       value={eff.notes}
                                       onChange={(e) =>
                                         updateRowDraft(rec, { notes: e.target.value })
                                       }
                                       placeholder="Notes..."
-                                      className="h-8 w-full rounded-md border border-white/[0.08] bg-[#0c0e12] px-2 text-xs text-zinc-200 placeholder:text-zinc-600 focus:border-violet-500/70 focus:outline-none"
+                                      className="h-8 w-full rounded-md border border-white/[0.08] bg-[#0c0e12] px-2 text-xs text-zinc-200 placeholder:text-zinc-600 focus:border-violet-500/70 focus:outline-none disabled:opacity-60"
                                     />
                                   </td>
                                   <td className="px-3 py-2 text-right font-mono-tabular">
@@ -1329,26 +1422,32 @@ export function MachineryView() {
                                       <StatusBadge status={calc.recordStatus} />
                                     </div>
                                   </td>
-                                  <td className="px-3 py-2 text-right">
-                                    <div className="inline-flex items-center gap-1">
-                                      <button
-                                        type="button"
-                                        onClick={() => openEditDaily(rec)}
-                                        title="Full edit dialog"
-                                        className="rounded p-1.5 text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100"
-                                      >
-                                        <Edit3 className="h-3.5 w-3.5" />
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => setDeleteDailyTarget(rec)}
-                                        title="Delete row"
-                                        className="rounded p-1.5 text-zinc-400 hover:bg-rose-500/15 hover:text-rose-300"
-                                      >
-                                        <Trash2 className="h-3.5 w-3.5" />
-                                      </button>
-                                    </div>
-                                  </td>
+                                  {canUpdateDaily || canDeleteDaily ? (
+                                    <td className="px-3 py-2 text-right">
+                                      <div className="inline-flex items-center gap-1">
+                                        {canUpdateDaily ? (
+                                          <button
+                                            type="button"
+                                            onClick={() => openEditDaily(rec)}
+                                            title="Full edit dialog"
+                                            className="rounded p-1.5 text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100"
+                                          >
+                                            <Edit3 className="h-3.5 w-3.5" />
+                                          </button>
+                                        ) : null}
+                                        {canDeleteDaily ? (
+                                          <button
+                                            type="button"
+                                            onClick={() => setDeleteDailyTarget(rec)}
+                                            title="Delete row"
+                                            className="rounded p-1.5 text-zinc-400 hover:bg-rose-500/15 hover:text-rose-300"
+                                          >
+                                            <Trash2 className="h-3.5 w-3.5" />
+                                          </button>
+                                        ) : null}
+                                      </div>
+                                    </td>
+                                  ) : null}
                                 </tr>
                               );
                             })}
@@ -1362,7 +1461,7 @@ export function MachineryView() {
             </div>
           )}
         </>
-      ) : tab === 'weekly' ? (
+      ) : activeTab === 'weekly' ? (
         /* Weekly Timesheet Tab: Live 7-Day Matrix + Issued Snapshots */
         <div className="space-y-6">
           <FilterBar>
@@ -1466,20 +1565,28 @@ export function MachineryView() {
                           </th>
                         ))}
                         <th className="px-3 py-2.5 text-right">Weekly Total</th>
-                        <th className="px-3 py-2.5 text-right">Snapshot</th>
+                        {canGenerateTimesheets ? (
+                          <th className="px-3 py-2.5 text-right">Snapshot</th>
+                        ) : null}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/[0.05]">
                       {weeklyQuery.data.rows.map((row) => (
                         <tr key={row.machineryId} className="hover:bg-white/[0.02]">
                           <td className="px-3 py-2.5">
-                            <Link
-                              href={`/machinery/${row.machineryId}/history`}
-                              dir="auto"
-                              className="font-medium text-zinc-100 hover:text-violet-300 transition-colors"
-                            >
-                              {row.name}
-                            </Link>
+                            {canViewHistory ? (
+                              <Link
+                                href={`/machinery/${row.machineryId}/history`}
+                                dir="auto"
+                                className="font-medium text-zinc-100 hover:text-violet-300 transition-colors"
+                              >
+                                {row.name}
+                              </Link>
+                            ) : (
+                              <span dir="auto" className="font-medium text-zinc-100">
+                                {row.name}
+                              </span>
+                            )}
                             <div className="text-[11px] text-zinc-500">
                               <span dir="auto">{row.owningCompany}</span>
                               {row.driverName ? ` · ${row.driverName}` : ''}
@@ -1522,16 +1629,18 @@ export function MachineryView() {
                               </div>
                             ) : null}
                           </td>
-                          <td className="px-3 py-2.5 text-right">
-                            <button
-                              type="button"
-                              onClick={() => void handleGenerateTimesheet(row.machineryId)}
-                              className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#161920] px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
-                            >
-                              <FileSpreadsheet className="h-3 w-3 text-violet-400" />
-                              Issue
-                            </button>
-                          </td>
+                          {canGenerateTimesheets ? (
+                            <td className="px-3 py-2.5 text-right">
+                              <button
+                                type="button"
+                                onClick={() => void handleGenerateTimesheet(row.machineryId)}
+                                className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#161920] px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
+                              >
+                                <FileSpreadsheet className="h-3 w-3 text-violet-400" />
+                                Issue
+                              </button>
+                            </td>
+                          ) : null}
                         </tr>
                       ))}
                     </tbody>
@@ -1542,119 +1651,127 @@ export function MachineryView() {
           ) : null}
 
           {/* Issued Formal Snapshot Archive */}
-          <div className="space-y-3 pt-2">
-            <h2 className="font-display text-sm font-semibold text-zinc-200">
-              Issued Weekly Timesheet Snapshots ({timesheetsQuery.data?.length ?? 0})
-            </h2>
-            {!timesheetsQuery.data || timesheetsQuery.data.length === 0 ? (
-              <EmptyState
-                title="No formal weekly snapshots issued yet"
-                description="Click Issue on any machine row above to archive and export a formal weekly timesheet."
-              />
-            ) : (
-              <DataTable
-                rowKey={(t) => t._id}
-                data={timesheetsQuery.data}
-                columns={[
-                  {
-                    key: 'code',
-                    header: 'Timesheet ID',
-                    render: (t) => (
-                      <span className="font-mono-tabular text-xs font-medium text-zinc-200">
-                        {t.timesheetCode}
-                      </span>
-                    ),
-                  },
-                  {
-                    key: 'machine',
-                    header: 'Machinery / Company',
-                    render: (t) => (
-                      <div>
-                        <div dir="auto" className="font-medium text-zinc-100">
-                          {t.machineryName}
+          {canViewTimesheets ? (
+            <div className="space-y-3 pt-2">
+              <h2 className="font-display text-sm font-semibold text-zinc-200">
+                Issued Weekly Timesheet Snapshots ({timesheetsQuery.data?.length ?? 0})
+              </h2>
+              {!timesheetsQuery.data || timesheetsQuery.data.length === 0 ? (
+                <EmptyState
+                  title="No formal weekly snapshots issued yet"
+                  description="Click Issue on any machine row above to archive and export a formal weekly timesheet."
+                />
+              ) : (
+                <DataTable
+                  rowKey={(t) => t._id}
+                  data={timesheetsQuery.data}
+                  columns={[
+                    {
+                      key: 'code',
+                      header: 'Timesheet ID',
+                      render: (t) => (
+                        <span className="font-mono-tabular text-xs font-medium text-zinc-200">
+                          {t.timesheetCode}
+                        </span>
+                      ),
+                    },
+                    {
+                      key: 'machine',
+                      header: 'Machinery / Company',
+                      render: (t) => (
+                        <div>
+                          <div dir="auto" className="font-medium text-zinc-100">
+                            {t.machineryName}
+                          </div>
+                          <div className="text-xs text-zinc-500">
+                            {t.owningCompany || 'ASIK'}
+                            {t.operatorName ? ` · ${t.operatorName}` : ''}
+                          </div>
                         </div>
-                        <div className="text-xs text-zinc-500">
-                          {t.owningCompany || 'ASIK'}
-                          {t.operatorName ? ` · ${t.operatorName}` : ''}
+                      ),
+                    },
+                    {
+                      key: 'week',
+                      header: 'Week Range',
+                      render: (t) => (
+                        <span className="font-mono-tabular text-xs text-zinc-300">
+                          {t.weekStartDate} → {t.weekEndDate}
+                        </span>
+                      ),
+                    },
+                    {
+                      key: 'total',
+                      header: 'Total Hours',
+                      align: 'right',
+                      render: (t) => (
+                        <span className="font-mono-tabular font-semibold text-zinc-100">
+                          {formatMinutesToHHMM(t.totalWorkingMinutes)} (
+                          {formatMinutesToDecimalHours(t.totalWorkingMinutes)}h)
+                        </span>
+                      ),
+                    },
+                    {
+                      key: 'status',
+                      header: 'Status',
+                      render: (t) => <StatusBadge status={t.status} />,
+                    },
+                    {
+                      key: 'actions',
+                      header: 'Actions',
+                      align: 'right',
+                      render: (t) => (
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setPreviewTs(t)}
+                            className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2 py-1 text-xs font-medium text-zinc-200 hover:bg-white/[0.06]"
+                          >
+                            <Eye className="h-3 w-3" />
+                            Preview
+                          </button>
+                          {canExportTimesheet ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => void handleDownloadTimesheet(t, 'xlsx')}
+                                className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2 py-1 text-xs font-medium text-zinc-200 hover:bg-white/[0.06]"
+                              >
+                                <Download className="h-3 w-3" />
+                                XLSX
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleDownloadTimesheet(t, 'pdf')}
+                                className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2 py-1 text-xs font-medium text-zinc-200 hover:bg-white/[0.06]"
+                              >
+                                <Download className="h-3 w-3" />
+                                PDF
+                              </button>
+                            </>
+                          ) : null}
                         </div>
-                      </div>
-                    ),
-                  },
-                  {
-                    key: 'week',
-                    header: 'Week Range',
-                    render: (t) => (
-                      <span className="font-mono-tabular text-xs text-zinc-300">
-                        {t.weekStartDate} → {t.weekEndDate}
-                      </span>
-                    ),
-                  },
-                  {
-                    key: 'total',
-                    header: 'Total Hours',
-                    align: 'right',
-                    render: (t) => (
-                      <span className="font-mono-tabular font-semibold text-zinc-100">
-                        {formatMinutesToHHMM(t.totalWorkingMinutes)} (
-                        {formatMinutesToDecimalHours(t.totalWorkingMinutes)}h)
-                      </span>
-                    ),
-                  },
-                  {
-                    key: 'status',
-                    header: 'Status',
-                    render: (t) => <StatusBadge status={t.status} />,
-                  },
-                  {
-                    key: 'actions',
-                    header: 'Actions',
-                    align: 'right',
-                    render: (t) => (
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setPreviewTs(t)}
-                          className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2 py-1 text-xs font-medium text-zinc-200 hover:bg-white/[0.06]"
-                        >
-                          <Eye className="h-3 w-3" />
-                          Preview
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDownloadTimesheet(t, 'xlsx')}
-                          className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2 py-1 text-xs font-medium text-zinc-200 hover:bg-white/[0.06]"
-                        >
-                          <Download className="h-3 w-3" />
-                          XLSX
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDownloadTimesheet(t, 'pdf')}
-                          className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2 py-1 text-xs font-medium text-zinc-200 hover:bg-white/[0.06]"
-                        >
-                          <Download className="h-3 w-3" />
-                          PDF
-                        </button>
-                      </div>
-                    ),
-                  },
-                ]}
-              />
-            )}
-          </div>
+                      ),
+                    },
+                  ]}
+                />
+              )}
+            </div>
+          ) : null}
         </div>
       ) : machines.length === 0 ? (
         <EmptyState
           title="No machinery registered yet"
           description="Register equipment with just Machinery Name, Owning Company, and optional Driver Name."
           action={
-            <button
-              type="button"
-              onClick={openCreateMachine}
-              className="rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500"
-            >
-              Add Machinery
-            </button>
+            canCreateFleet ? (
+              <button
+                type="button"
+                onClick={openCreateMachine}
+                className="rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500"
+              >
+                Add Machinery
+              </button>
+            ) : undefined
           }
         />
       ) : (
@@ -1714,14 +1831,14 @@ export function MachineryView() {
               columns={registryColumns}
               data={filteredRegistryMachines}
               rowKey={(m) => m._id}
-              onRowClick={openMachineHistory}
+              onRowClick={canViewHistory ? openMachineHistory : undefined}
             />
           )}
         </div>
       )}
 
       {/* Sticky Save Bar when inline draft edits are pending */}
-      {tab === 'daily' && draftEditIds.length > 0 ? (
+      {canUpdateDaily && activeTab === 'daily' && draftEditIds.length > 0 ? (
         <div className="fixed bottom-4 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 items-center justify-between gap-4 rounded-lg border border-violet-500/40 bg-[#161920] px-4 py-3 shadow-2xl">
           <div className="flex items-center gap-2.5 text-xs">
             {hasInvalidDraft ? (
@@ -2113,7 +2230,7 @@ export function MachineryView() {
               </div>
               <div className="flex flex-wrap items-center gap-2 no-print">
                 <StatusBadge status={previewTs.status} />
-                {previewTs.status === 'generated' ? (
+                {canReviewTimesheets && previewTs.status === 'generated' ? (
                   <button
                     type="button"
                     onClick={() => handleUpdateTimesheetStatus(previewTs, 'reviewed')}
@@ -2122,7 +2239,7 @@ export function MachineryView() {
                     Mark Reviewed
                   </button>
                 ) : null}
-                {previewTs.status !== 'approved' ? (
+                {canReviewTimesheets && previewTs.status !== 'approved' ? (
                   <button
                     type="button"
                     onClick={() => handleUpdateTimesheetStatus(previewTs, 'approved')}
@@ -2132,22 +2249,26 @@ export function MachineryView() {
                     Approve &amp; Lock
                   </button>
                 ) : null}
-                <button
-                  type="button"
-                  onClick={() => void handleDownloadTimesheet(previewTs, 'xlsx')}
-                  className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-white/[0.06]"
-                >
-                  <Download className="h-3 w-3" />
-                  Excel
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleDownloadTimesheet(previewTs, 'pdf')}
-                  className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-white/[0.06]"
-                >
-                  <Download className="h-3 w-3" />
-                  PDF
-                </button>
+                {canExportTimesheet ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void handleDownloadTimesheet(previewTs, 'xlsx')}
+                      className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-white/[0.06]"
+                    >
+                      <Download className="h-3 w-3" />
+                      Excel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDownloadTimesheet(previewTs, 'pdf')}
+                      className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-white/[0.06]"
+                    >
+                      <Download className="h-3 w-3" />
+                      PDF
+                    </button>
+                  </>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => window.print()}

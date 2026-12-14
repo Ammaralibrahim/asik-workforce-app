@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { connectToDatabase } from '@/lib/db/mongoose';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission } from '@/lib/rbac/engine';
 import { AttendanceModel } from '@/lib/db/models/Attendance';
 import {
   DistributionAssignmentModel,
@@ -21,8 +21,9 @@ import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, 'dashboard.overview.view');
+    if ('errorResponse' in resolved) return resolved.errorResponse;
+    const { auth } = resolved;
 
     await connectToDatabase();
     const { searchParams } = new URL(req.url);
@@ -32,6 +33,8 @@ export async function GET(req: NextRequest) {
     }
 
     const prevDate = shiftDateString(date, -1);
+    const canViewAudit = auth.permissionSet.has('audit.logs.view');
+    const canViewReports = auth.permissionSet.has('reports.center.view');
 
     const [
       totalActiveWorkers,
@@ -58,12 +61,16 @@ export async function GET(req: NextRequest) {
         .populate('machineryId', 'machineryCode name owningCompany category')
         .lean(),
       MachineryDailyRecordModel.find({ operationalDate: prevDate }).lean(),
-      ActivityLogModel.find().sort({ timestamp: -1 }).limit(8).lean(),
-      GeneratedReportModel.find()
-        .select('_id reportType title format operationalDate fileName recordCount generatedByName createdAt')
-        .sort({ createdAt: -1 })
-        .limit(6)
-        .lean(),
+      canViewAudit
+        ? ActivityLogModel.find().sort({ timestamp: -1 }).limit(8).lean()
+        : Promise.resolve([]),
+      canViewReports
+        ? GeneratedReportModel.find()
+            .select('_id reportType title format operationalDate fileName recordCount generatedByName createdAt')
+            .sort({ createdAt: -1 })
+            .limit(6)
+            .lean()
+        : Promise.resolve([]),
       runOperationalValidation(date),
     ]);
 

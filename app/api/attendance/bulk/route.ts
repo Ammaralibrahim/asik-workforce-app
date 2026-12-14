@@ -3,19 +3,31 @@ import { connectToDatabase } from '@/lib/db/mongoose';
 import { AttendanceModel } from '@/lib/db/models/Attendance';
 import { DistributionAssignmentModel } from '@/lib/db/models/Distribution';
 import { WorkerModel } from '@/lib/db/models/Worker';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission } from '@/lib/rbac/engine';
 import { attendanceBulkSchema } from '@/lib/validation/schemas';
 import { recordActivityLog } from '@/lib/audit';
 import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, [
+      'workforce.attendance.create',
+      'workforce.attendance.update',
+    ]);
+    if ('errorResponse' in resolved) return resolved.errorResponse;
+    const { auth } = resolved;
 
     await connectToDatabase();
     const body = await req.json();
     const parsed = attendanceBulkSchema.parse(body);
+
+    if (parsed.replaceExisting && !auth.permissionSet.has('workforce.attendance.update')) {
+      return apiError(
+        'Access denied. Replacing existing attendance requires workforce.attendance.update permission.',
+        403,
+        'FORBIDDEN'
+      );
+    }
 
     // Deduplicate payload by workerId
     const dedupMap = new Map<
@@ -98,7 +110,10 @@ export async function POST(req: NextRequest) {
       actionType: 'ATTENDANCE_BULK_COMMITTED',
       entityType: 'Attendance',
       entityId: parsed.operationalDate,
+      module: 'workforce',
+      roleName: auth.roleName,
       operationalDate: parsed.operationalDate,
+      req,
       newValues: {
         source: parsed.source,
         createdCount,

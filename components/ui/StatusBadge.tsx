@@ -31,6 +31,7 @@ const LABEL_DEFAULTS: Record<
   late: { label: 'Late', tone: 'warning', icon: Clock },
   active: { label: 'Active', tone: 'success', icon: CheckCircle2 },
   inactive: { label: 'Inactive', tone: 'neutral', icon: PauseCircle },
+  suspended: { label: 'Suspended', tone: 'error', icon: XCircle },
   working: { label: 'Working', tone: 'success', icon: CheckCircle2 },
   not_working: { label: 'Not Working', tone: 'error', icon: XCircle },
   maintenance: { label: 'Maintenance', tone: 'warning', icon: Wrench },

@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { connectToDatabase } from '@/lib/db/mongoose';
 import { MachineryDailyRecordModel, MachineryModel } from '@/lib/db/models/Machinery';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission } from '@/lib/rbac/engine';
 import { machineryUpdateSchema } from '@/lib/validation/schemas';
 import { recordActivityLog } from '@/lib/audit';
 import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
@@ -11,8 +11,9 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, 'machinery.fleet.update');
+    if ('errorResponse' in resolved) return resolved.errorResponse;
+    const { auth } = resolved;
 
     await connectToDatabase();
     const { id } = await context.params;
@@ -63,6 +64,9 @@ export async function PATCH(
       actionType: 'MACHINERY_UPDATED',
       entityType: 'Machinery',
       entityId: String(machine._id),
+      module: 'machinery',
+      roleName: auth.roleName,
+      req,
       previousValues: prev,
       newValues: {
         machineryCode: machine.machineryCode,
@@ -87,8 +91,9 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, 'machinery.fleet.delete');
+    if ('errorResponse' in resolved) return resolved.errorResponse;
+    const { auth } = resolved;
 
     await connectToDatabase();
     const { id } = await context.params;
@@ -113,6 +118,9 @@ export async function DELETE(
       actionType: 'MACHINERY_DELETED',
       entityType: 'Machinery',
       entityId: String(machine._id),
+      module: 'machinery',
+      roleName: auth.roleName,
+      req,
       previousValues: {
         machineryCode: machine.machineryCode,
         name: machine.name,

@@ -32,6 +32,8 @@ import {
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { FormDialog } from '@/components/ui/Dialogs';
 import { TimeField24 } from '@/components/ui/TimeField24';
+import { AccessDeniedState } from '@/components/ui/PermissionGate';
+import { usePermissions } from '@/hooks/use-permissions';
 import { MachineryAnalytics } from './MachineryAnalytics';
 import { MachineryTimeline } from './MachineryTimeline';
 import type {
@@ -100,6 +102,13 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
   const queryClient = useQueryClient();
   const operationalDate = useAppStore((s) => s.operationalDate);
   const notify = useAppStore((s) => s.notify);
+  const { can } = usePermissions();
+
+  const canView = can('machinery.history.view');
+  const canExport = can('machinery.history.export');
+  const canEditMachine = can('machinery.fleet.update');
+  const canCreateDaily = can('machinery.daily.create');
+  const canUpdateDaily = can('machinery.daily.update');
 
   // Period & Filters state
   const [period, setPeriod] = useState<HistoryPeriodPreset>('all_time');
@@ -205,6 +214,7 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
       }
       return res.data;
     },
+    enabled: canView,
     placeholderData: keepPreviousData,
   });
 
@@ -434,6 +444,25 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
     }
   };
 
+  if (!canView) {
+    return (
+      <div className="space-y-4">
+        <Link
+          href="/machinery"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-zinc-100"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to Machinery
+        </Link>
+        <AccessDeniedState
+          title="Machinery History Access Restricted"
+          description="You do not have permission to view historical machinery analytics and timelines."
+          requiredPermission="machinery.history.view"
+        />
+      </div>
+    );
+  }
+
   if (historyQuery.isLoading && !data) {
     return <HistorySkeleton />;
   }
@@ -544,14 +573,16 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={openEditMachine}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
-            >
-              <Edit3 className="h-3.5 w-3.5" />
-              Edit Machinery
-            </button>
+            {canEditMachine ? (
+              <button
+                type="button"
+                onClick={openEditMachine}
+                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
+              >
+                <Edit3 className="h-3.5 w-3.5" />
+                Edit Machinery
+              </button>
+            ) : null}
             <Link
               href="/machinery"
               className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
@@ -559,28 +590,30 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
               <ListChecks className="h-3.5 w-3.5" />
               View Records
             </Link>
-            <button
-              type="button"
-              onClick={() => {
-                setExportScope(
-                  period === 'custom'
-                    ? 'custom'
-                    : period === 'this_month' || period === 'previous_month'
-                      ? 'selected_month'
-                      : 'all_time'
-                );
-                if (data.period.startDate) {
-                  setExportMonth(data.period.startDate.slice(0, 7));
-                  setExportStart(data.period.startDate);
-                }
-                if (data.period.endDate) setExportEnd(data.period.endDate);
-                setExportOpen(true);
-              }}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-3.5 text-xs font-medium text-white hover:bg-violet-500 whitespace-nowrap"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Export History
-            </button>
+            {canExport ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setExportScope(
+                    period === 'custom'
+                      ? 'custom'
+                      : period === 'this_month' || period === 'previous_month'
+                        ? 'selected_month'
+                        : 'all_time'
+                  );
+                  if (data.period.startDate) {
+                    setExportMonth(data.period.startDate.slice(0, 7));
+                    setExportStart(data.period.startDate);
+                  }
+                  if (data.period.endDate) setExportEnd(data.period.endDate);
+                  setExportOpen(true);
+                }}
+                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-3.5 text-xs font-medium text-white hover:bg-violet-500 whitespace-nowrap"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export History
+              </button>
+            ) : null}
           </div>
         </div>
       </header>
@@ -593,14 +626,16 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
           description="Once daily working logs are recorded for this machinery, interactive statistics, activity charts, and the chronological timeline will appear here."
           action={
             <div className="flex flex-wrap items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={openCreateRecordModal}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Log First Working Record
-              </button>
+              {canCreateDaily ? (
+                <button
+                  type="button"
+                  onClick={openCreateRecordModal}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Log First Working Record
+                </button>
+              ) : null}
               <Link
                 href="/machinery"
                 className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-4 text-xs font-medium text-zinc-200 hover:bg-white/[0.06]"
@@ -787,14 +822,16 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
                     Jump to latest ({stats.latestRecordedActivityDate})
                   </button>
                 ) : null}
-                <button
-                  type="button"
-                  onClick={openCreateRecordModal}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-violet-600 px-3 text-xs font-medium text-white hover:bg-violet-500"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Log Activity
-                </button>
+                {canCreateDaily ? (
+                  <button
+                    type="button"
+                    onClick={openCreateRecordModal}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-md bg-violet-600 px-3 text-xs font-medium text-white hover:bg-violet-500"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Log Activity
+                  </button>
+                ) : null}
               </div>
             </div>
 
@@ -900,7 +937,7 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
                 loadingMore={historyQuery.isFetching && page > 1}
                 highlightedDate={highlightedDate}
                 onLoadMore={() => setPage((p) => p + 1)}
-                onEditRecord={openEditRecordModal}
+                onEditRecord={canUpdateDaily ? openEditRecordModal : undefined}
               />
             )}
           </div>

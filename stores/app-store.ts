@@ -23,6 +23,8 @@ interface AppStoreState {
 
   user: UserSession | null;
   setUser: (user: UserSession | null) => void;
+  permissions: string[];
+  setPermissions: (permissions: string[]) => void;
 
   isOnline: boolean;
   setIsOnline: (online: boolean) => void;
@@ -46,7 +48,13 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   setOperationalDate: (date) => set({ operationalDate: date }),
 
   user: null,
-  setUser: (user) => set({ user }),
+  setUser: (user) =>
+    set((state) => ({
+      user,
+      permissions: user ? state.permissions : [],
+    })),
+  permissions: [],
+  setPermissions: (permissions) => set({ permissions }),
 
   isOnline: true,
   setIsOnline: (online) => set({ isOnline: online }),

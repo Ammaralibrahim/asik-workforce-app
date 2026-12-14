@@ -6,7 +6,7 @@ import {
   DistributionAssignmentModel,
   DistributionGroupModel,
 } from '@/lib/db/models/Distribution';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission } from '@/lib/rbac/engine';
 import {
   matchArabicEmployeeName,
   normalizeArabicStrict,
@@ -72,8 +72,9 @@ export interface DistributionPastePreviewRow {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, 'workforce.distribution.manage');
+    if ('errorResponse' in resolved) return resolved.errorResponse;
+    const { auth } = resolved;
 
     await connectToDatabase();
     const body = await req.json();
@@ -428,7 +429,10 @@ export async function POST(req: NextRequest) {
         actionType: 'DISTRIBUTION_LIST_PASTED',
         entityType: 'DistributionAssignment',
         entityId: String(targetGroup._id),
+        module: 'workforce',
+        roleName: auth.roleName,
         operationalDate: parsed.operationalDate,
+        req,
         newValues: {
           groupName: targetGroup.name,
           responsiblePerson: targetGroup.responsiblePerson,

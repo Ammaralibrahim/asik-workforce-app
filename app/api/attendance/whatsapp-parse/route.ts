@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { connectToDatabase } from '@/lib/db/mongoose';
 import { WorkerModel } from '@/lib/db/models/Worker';
 import { AttendanceModel } from '@/lib/db/models/Attendance';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission } from '@/lib/rbac/engine';
 import { operationalDateSchema } from '@/lib/validation/schemas';
 import { parseWhatsAppAttendanceText } from '@/lib/whatsapp-parser';
 import { apiSuccess, handleRouteError } from '@/lib/api-helpers';
@@ -15,8 +15,8 @@ const whatsappParseSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, 'workforce.attendance.create');
+    if ('errorResponse' in resolved) return resolved.errorResponse;
 
     await connectToDatabase();
     const body = await req.json();

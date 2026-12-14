@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/db/mongoose';
 import { MachineryTimesheetModel } from '@/lib/db/models/MachineryTimesheet';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission } from '@/lib/rbac/engine';
 import { buildReportDataset } from '@/lib/reports/report-builder';
 import { renderDatasetToPdfBuffer } from '@/lib/reports/arabic-pdf';
 import { renderDatasetToExcelBuffer } from '@/lib/reports/excel-generator';
@@ -12,8 +12,11 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, [
+      'machinery.timesheets.generate',
+      'reports.center.download',
+    ]);
+    if ('errorResponse' in resolved) return resolved.errorResponse;
 
     await connectToDatabase();
     const { id } = await context.params;

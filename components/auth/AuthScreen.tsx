@@ -17,7 +17,7 @@ export function AuthScreen({
   dbConfigured: boolean;
   dbConnected: boolean;
   dbError?: string | null;
-  onAuthenticated: (user: UserSession) => void;
+  onAuthenticated: (user: UserSession, permissions: string[]) => void;
   onRetryHealth: () => void;
 }) {
   const [name, setName] = useState('');
@@ -87,30 +87,36 @@ export function AuthScreen({
 
     try {
       if (requiresSetup) {
-        const res = await apiFetch<{ user: UserSession }>('/api/auth/setup', {
-          method: 'POST',
-          body: JSON.stringify({
-            name,
-            email,
-            password,
-            bootstrapPasscode: bootstrapPasscode || undefined,
-          }),
-        });
+        const res = await apiFetch<{ user: UserSession; permissions?: string[] }>(
+          '/api/auth/setup',
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              name,
+              email,
+              password,
+              bootstrapPasscode: bootstrapPasscode || undefined,
+            }),
+          }
+        );
         if (!res.ok || !res.data) {
           setError(res.error || 'Could not complete administrator setup.');
           return;
         }
-        onAuthenticated(res.data.user);
+        onAuthenticated(res.data.user, res.data.permissions ?? []);
       } else {
-        const res = await apiFetch<{ user: UserSession }>('/api/auth/login', {
-          method: 'POST',
-          body: JSON.stringify({ email, password }),
-        });
+        const res = await apiFetch<{ user: UserSession; permissions?: string[] }>(
+          '/api/auth/login',
+          {
+            method: 'POST',
+            body: JSON.stringify({ email, password }),
+          }
+        );
         if (!res.ok || !res.data) {
           setError(res.error || 'Sign in failed.');
           return;
         }
-        onAuthenticated(res.data.user);
+        onAuthenticated(res.data.user, res.data.permissions ?? []);
       }
     } catch (err) {
       setError(

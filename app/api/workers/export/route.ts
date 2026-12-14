@@ -2,15 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import ExcelJS from 'exceljs';
 import { connectToDatabase } from '@/lib/db/mongoose';
 import { WorkerModel } from '@/lib/db/models/Worker';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission } from '@/lib/rbac/engine';
 import { getOrCreateSettings } from '@/lib/settings-service';
 import { formatDamascusTimestamp, getDamascusToday } from '@/lib/timezone';
 import { handleRouteError } from '@/lib/api-helpers';
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, 'workforce.workers.export');
+    if ('errorResponse' in resolved) return resolved.errorResponse;
 
     await connectToDatabase();
     const [workers, settings] = await Promise.all([

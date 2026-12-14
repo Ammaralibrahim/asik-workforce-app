@@ -21,32 +21,105 @@ import {
   Loader2,
   AlertTriangle,
   CloudOff,
+  KeyRound,
+  ShieldCheck,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/stores/app-store';
+import { usePermissions } from '@/hooks/use-permissions';
 import { apiFetch } from '@/lib/client-api';
 import { DateSelector, NotificationSystem } from '@/components/ui/OperationalControls';
 import { AuthScreen } from '@/components/auth/AuthScreen';
 import { SyncQueueModal } from './SyncQueueModal';
 import type { UserSession } from '@/types/domain';
 
-const NAV_ITEMS = [
-  { href: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/attendance', label: 'Attendance', icon: ClipboardCheck },
-  { href: '/distribution', label: 'Distribution', icon: UsersRound },
-  { href: '/workers', label: 'Workers', icon: HardHat },
-  { href: '/machinery', label: 'Machinery', icon: Truck },
-  { href: '/reports', label: 'Reports', icon: FileSpreadsheet },
-  { href: '/activity-log', label: 'Activity Log', icon: History },
-  { href: '/settings', label: 'Settings', icon: Settings },
+interface NavItemConfig {
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  requiredAnyPermissions?: string[];
+}
+
+const NAV_ITEMS: NavItemConfig[] = [
+  {
+    href: '/',
+    label: 'Dashboard',
+    icon: LayoutDashboard,
+    requiredAnyPermissions: ['dashboard.overview.view'],
+  },
+  {
+    href: '/attendance',
+    label: 'Attendance',
+    icon: ClipboardCheck,
+    requiredAnyPermissions: [
+      'workforce.attendance.view',
+      'workforce.attendance.create',
+      'workforce.attendance.update',
+    ],
+  },
+  {
+    href: '/distribution',
+    label: 'Distribution',
+    icon: UsersRound,
+    requiredAnyPermissions: [
+      'workforce.distribution.view',
+      'workforce.distribution.manage',
+    ],
+  },
+  {
+    href: '/workers',
+    label: 'Workers',
+    icon: HardHat,
+    requiredAnyPermissions: [
+      'workforce.workers.view',
+      'workforce.workers.create',
+      'workforce.workers.update',
+    ],
+  },
+  {
+    href: '/machinery',
+    label: 'Machinery',
+    icon: Truck,
+    requiredAnyPermissions: [
+      'machinery.fleet.view',
+      'machinery.daily.view',
+      'machinery.timesheets.view',
+      'machinery.history.view',
+    ],
+  },
+  {
+    href: '/reports',
+    label: 'Reports',
+    icon: FileSpreadsheet,
+    requiredAnyPermissions: [
+      'reports.center.view',
+      'reports.center.preview',
+      'reports.center.generate',
+    ],
+  },
+  {
+    href: '/activity-log',
+    label: 'Activity Log',
+    icon: History,
+    requiredAnyPermissions: ['audit.logs.view'],
+  },
+  {
+    href: '/settings',
+    label: 'Settings',
+    icon: Settings,
+    // Keep Settings visible for signed-in users so they can always access Account Security (password rotation)
+    requiredAnyPermissions: [],
+  },
 ];
 
 interface SessionResponse {
   authenticated: boolean;
   user: UserSession | null;
+  permissions?: string[];
   requiresSetup: boolean;
   dbConfigured: boolean;
   dbConnected: boolean;
+  statusMessage?: string;
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -57,17 +130,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const setOperationalDate = useAppStore((s) => s.setOperationalDate);
   const user = useAppStore((s) => s.user);
   const setUser = useAppStore((s) => s.setUser);
+  const setPermissions = useAppStore((s) => s.setPermissions);
+  const notify = useAppStore((s) => s.notify);
   const isOnline = useAppStore((s) => s.isOnline);
   const setIsOnline = useAppStore((s) => s.setIsOnline);
   const syncStatus = useAppStore((s) => s.syncStatus);
   const pendingQueue = useAppStore((s) => s.pendingQueue);
   const refreshQueue = useAppStore((s) => s.refreshQueue);
   const flushSyncQueue = useAppStore((s) => s.flushSyncQueue);
+  const { canAny } = usePermissions();
 
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [authMeta, setAuthMeta] = useState<SessionResponse>({
     authenticated: false,
     user: null,
+    permissions: [],
     requiresSetup: false,
     dbConfigured: true,
     dbConnected: true,
@@ -76,52 +153,93 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
 
-  const loadSession = useCallback(async () => {
-    setCheckingAuth(true);
-    setDbError(null);
-    try {
-      const res = await apiFetch<SessionResponse>('/api/auth/session', {
-        timeoutMs: 12000,
-        cache: 'no-store',
-      });
-      if (res.data) {
-        setAuthMeta(res.data);
-        setUser(res.data.user);
-      } else if (!res.ok) {
-        setDbError(res.error || 'Unable to verify server session.');
-        setAuthMeta({
-          authenticated: false,
-          user: null,
-          requiresSetup: false,
-          dbConfigured: true,
-          dbConnected: false,
-        });
+  // Mandatory password reset modal state
+  const [resetCurrentPw, setResetCurrentPw] = useState('');
+  const [resetNewPw, setResetNewPw] = useState('');
+  const [resetConfirmPw, setResetConfirmPw] = useState('');
+  const [resetError, setResetError] = useState<string | null>(null);
+  const [resettingPw, setResettingPw] = useState(false);
+
+  const loadSession = useCallback(
+    async (silent = false) => {
+      if (!silent) {
+        setCheckingAuth(true);
       }
-    } catch (err) {
-      const message =
-        err instanceof Error && err.name === 'AbortError'
-          ? 'Server session request timed out. Please retry.'
-          : 'Unable to reach the workspace server. Please retry.';
-      setDbError(message);
-      setAuthMeta({
-        authenticated: false,
-        user: null,
-        requiresSetup: false,
-        dbConfigured: true,
-        dbConnected: false,
-      });
-    } finally {
-      setCheckingAuth(false);
-    }
-  }, [setUser]);
+      setDbError(null);
+      try {
+        const res = await apiFetch<SessionResponse>('/api/auth/session', {
+          timeoutMs: 12000,
+          cache: 'no-store',
+        });
+        if (res.data) {
+          setAuthMeta(res.data);
+          setUser(res.data.user);
+          setPermissions(res.data.permissions ?? []);
+          if (!res.data.authenticated && res.data.statusMessage) {
+            setDbError(res.data.statusMessage);
+          }
+        } else if (!res.ok && !silent) {
+          setDbError(res.error || 'Unable to verify server session.');
+          setAuthMeta({
+            authenticated: false,
+            user: null,
+            permissions: [],
+            requiresSetup: false,
+            dbConfigured: true,
+            dbConnected: false,
+          });
+        }
+      } catch (err) {
+        if (!silent) {
+          const message =
+            err instanceof Error && err.name === 'AbortError'
+              ? 'Server session request timed out. Please retry.'
+              : 'Unable to reach the workspace server. Please retry.';
+          setDbError(message);
+          setAuthMeta({
+            authenticated: false,
+            user: null,
+            permissions: [],
+            requiresSetup: false,
+            dbConfigured: true,
+            dbConnected: false,
+          });
+        }
+      } finally {
+        if (!silent) {
+          setCheckingAuth(false);
+        }
+      }
+    },
+    [setUser, setPermissions]
+  );
 
   useEffect(() => {
     const t = setTimeout(() => {
-      void loadSession();
+      void loadSession(false);
       void refreshQueue().catch(() => undefined);
     }, 0);
     return () => clearTimeout(t);
   }, [loadSession, refreshQueue]);
+
+  // Silently sync effective permissions & session validity on window focus / visibility change
+  useEffect(() => {
+    if (!authMeta.authenticated) return;
+    let lastChecked = Date.now();
+    const revalidate = () => {
+      if (document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (now - lastChecked < 10_000) return;
+      lastChecked = now;
+      void loadSession(true);
+    };
+    window.addEventListener('focus', revalidate);
+    document.addEventListener('visibilitychange', revalidate);
+    return () => {
+      window.removeEventListener('focus', revalidate);
+      document.removeEventListener('visibilitychange', revalidate);
+    };
+  }, [authMeta.authenticated, loadSession]);
 
   useEffect(() => {
     const updateStatus = () => {
@@ -148,7 +266,51 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     await apiFetch('/api/auth/logout', { method: 'POST' });
     queryClient.clear();
     setUser(null);
-    setAuthMeta((prev) => ({ ...prev, authenticated: false, user: null }));
+    setPermissions([]);
+    setAuthMeta((prev) => ({
+      ...prev,
+      authenticated: false,
+      user: null,
+      permissions: [],
+    }));
+  };
+
+  const handleMandatoryPasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setResetError(null);
+    if (resetNewPw !== resetConfirmPw) {
+      setResetError('New password and confirmation do not match.');
+      return;
+    }
+    setResettingPw(true);
+    try {
+      const res = await apiFetch<{ updated: boolean; user: UserSession }>(
+        '/api/auth/account',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'change_password',
+            currentPassword: resetCurrentPw,
+            newPassword: resetNewPw,
+          }),
+        }
+      );
+      if (!res.ok || !res.data) {
+        setResetError(res.error || 'Could not update password.');
+        return;
+      }
+      setUser(res.data.user);
+      setResetCurrentPw('');
+      setResetNewPw('');
+      setResetConfirmPw('');
+      notify({
+        type: 'success',
+        title: 'Password updated',
+        message: 'Your credentials have been secured and active session refreshed.',
+      });
+    } finally {
+      setResettingPw(false);
+    }
   };
 
   if (checkingAuth) {
@@ -169,21 +331,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         dbConfigured={authMeta.dbConfigured}
         dbConnected={authMeta.dbConnected}
         dbError={dbError}
-        onAuthenticated={(authenticatedUser) => {
+        onAuthenticated={(authenticatedUser, authenticatedPermissions) => {
           queryClient.clear();
           setUser(authenticatedUser);
+          setPermissions(authenticatedPermissions);
           setAuthMeta({
             authenticated: true,
             user: authenticatedUser,
+            permissions: authenticatedPermissions,
             requiresSetup: false,
             dbConfigured: true,
             dbConnected: true,
           });
         }}
-        onRetryHealth={loadSession}
+        onRetryHealth={() => void loadSession(false)}
       />
     );
   }
+
+  const visibleNavItems = NAV_ITEMS.filter((item) => {
+    if (!item.requiredAnyPermissions || item.requiredAnyPermissions.length === 0) {
+      return true;
+    }
+    return canAny(item.requiredAnyPermissions);
+  });
 
   const renderSyncBadge = () => {
     if (!isOnline) {
@@ -264,7 +435,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <nav className="flex-1 space-y-0.5 p-2.5">
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const active =
               item.href === '/'
@@ -295,8 +466,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="border-t border-white/[0.08] p-4 text-xs">
-          <div className="font-medium text-zinc-200 truncate">{user.name}</div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="font-medium text-zinc-200 truncate">{user.name}</div>
+            {user.roleSlug === 'super_admin' ? (
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-violet-400" />
+            ) : null}
+          </div>
           <div className="mt-0.5 text-[11px] text-zinc-500 truncate">{user.email}</div>
+          <div className="mt-1.5 text-[11px] font-medium text-violet-300/90 truncate">
+            {user.roleName || (user.role === 'admin' ? 'Administrator' : 'Operator')}
+          </div>
         </div>
       </aside>
 
@@ -324,7 +503,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
             <nav className="flex-1 space-y-0.5 p-2.5">
-              {NAV_ITEMS.map((item) => {
+              {visibleNavItems.map((item) => {
                 const Icon = item.icon;
                 const active =
                   item.href === '/'
@@ -354,6 +533,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 );
               })}
             </nav>
+            <div className="border-t border-white/[0.08] p-4 text-xs">
+              <div className="font-medium text-zinc-200 truncate">{user.name}</div>
+              <div className="mt-0.5 text-[11px] text-violet-300/90 truncate">
+                {user.roleName || (user.role === 'admin' ? 'Administrator' : 'Operator')}
+              </div>
+            </div>
           </aside>
         </div>
       ) : null}
@@ -397,6 +582,91 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
       </div>
+
+      {user.mustResetPassword ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md rounded-lg border border-amber-500/30 bg-[#111318] p-6 shadow-2xl">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-400">
+                <KeyRound className="h-4 w-4" />
+              </div>
+              <div>
+                <h2 className="font-display text-base font-semibold text-zinc-100">
+                  Password Reset Required
+                </h2>
+                <p className="text-xs text-zinc-400">
+                  Your administrator issued temporary credentials. Set a personal password to continue.
+                </p>
+              </div>
+            </div>
+            <form onSubmit={handleMandatoryPasswordReset} className="mt-4 space-y-3">
+              {resetError ? (
+                <div className="rounded-md border border-rose-500/30 bg-rose-500/10 p-2.5 text-xs text-rose-300">
+                  {resetError}
+                </div>
+              ) : null}
+              <div>
+                <label className="block text-xs font-medium text-zinc-300">
+                  Current / Temporary Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={resetCurrentPw}
+                  onChange={(e) => setResetCurrentPw(e.target.value)}
+                  className="mt-1 h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-sm text-zinc-100 focus:border-violet-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-zinc-300">
+                  New Password (min 10 characters)
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={10}
+                  value={resetNewPw}
+                  onChange={(e) => setResetNewPw(e.target.value)}
+                  className="mt-1 h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-sm text-zinc-100 focus:border-violet-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-zinc-300">
+                  Confirm New Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={10}
+                  value={resetConfirmPw}
+                  onChange={(e) => setResetConfirmPw(e.target.value)}
+                  className="mt-1 h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-sm text-zinc-100 focus:border-violet-500 focus:outline-none"
+                />
+              </div>
+              <div className="flex items-center justify-between pt-2">
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="rounded-md border border-white/[0.08] bg-[#161920] px-3 py-2 text-xs font-medium text-zinc-300 hover:bg-white/[0.06]"
+                >
+                  Sign Out
+                </button>
+                <button
+                  type="submit"
+                  disabled={resettingPw}
+                  className="rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
+                >
+                  {resettingPw ? 'Updating...' : 'Set New Password'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
 
       <NotificationSystem />
       <SyncQueueModal

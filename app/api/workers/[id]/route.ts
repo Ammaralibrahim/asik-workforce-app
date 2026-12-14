@@ -3,7 +3,7 @@ import { connectToDatabase } from '@/lib/db/mongoose';
 import { WorkerModel } from '@/lib/db/models/Worker';
 import { AttendanceModel } from '@/lib/db/models/Attendance';
 import { DistributionAssignmentModel } from '@/lib/db/models/Distribution';
-import { requireAuthenticatedSession } from '@/lib/auth/session';
+import { requirePermission } from '@/lib/rbac/engine';
 import { workerUpdateSchema } from '@/lib/validation/schemas';
 import { normalizeArabicStrict } from '@/lib/arabic';
 import { recordActivityLog } from '@/lib/audit';
@@ -14,8 +14,8 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, 'workforce.workers.view');
+    if ('errorResponse' in resolved) return resolved.errorResponse;
 
     await connectToDatabase();
     const { id } = await context.params;
@@ -52,8 +52,9 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, 'workforce.workers.update');
+    if ('errorResponse' in resolved) return resolved.errorResponse;
+    const { auth } = resolved;
 
     await connectToDatabase();
     const { id } = await context.params;
@@ -96,6 +97,9 @@ export async function PATCH(
       actionType: 'WORKER_UPDATED',
       entityType: 'Worker',
       entityId: String(worker._id),
+      module: 'workforce',
+      roleName: auth.roleName,
+      req,
       previousValues: prevSnapshot,
       newValues: {
         workerCode: worker.workerCode,
@@ -118,8 +122,9 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireAuthenticatedSession(req);
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const resolved = await requirePermission(req, 'workforce.workers.delete');
+    if ('errorResponse' in resolved) return resolved.errorResponse;
+    const { auth } = resolved;
 
     await connectToDatabase();
     const { id } = await context.params;
@@ -146,6 +151,9 @@ export async function DELETE(
       actionType: 'WORKER_DELETED',
       entityType: 'Worker',
       entityId: String(worker._id),
+      module: 'workforce',
+      roleName: auth.roleName,
+      req,
       previousValues: {
         workerCode: worker.workerCode,
         arabicName: worker.arabicName,
