@@ -24,7 +24,12 @@ import {
   ArrowUpRight,
 } from 'lucide-react';
 import { useAppStore } from '@/stores/app-store';
-import { apiFetch, downloadReportFile, resilientMutate } from '@/lib/client-api';
+import {
+  apiFetch,
+  downloadReportFile,
+  resilientMutate,
+  throwApiError,
+} from '@/lib/client-api';
 import {
   calculateMachineryWorkingMinutes,
   formatMinutesToDecimalHours,
@@ -206,6 +211,10 @@ export function MachineryView() {
   const [dLocation, setDLocation] = useState('');
   const [dNotes, setDNotes] = useState('');
 
+  // Submission locks preventing duplicate concurrent creates/updates
+  const [savingMachine, setSavingMachine] = useState(false);
+  const [savingDaily, setSavingDaily] = useState(false);
+
   // Preview Modal
   const [previewTs, setPreviewTs] = useState<MachineryTimesheetDTO | null>(null);
 
@@ -222,7 +231,7 @@ export function MachineryView() {
         '/api/machinery'
       );
       if (!res.ok || !res.data) {
-        throw new Error(res.error || 'Could not load registered fleet.');
+        throwApiError(res, 'Could not load registered fleet.');
       }
       return res.data;
     },
@@ -246,7 +255,7 @@ export function MachineryView() {
       if (search.trim()) params.set('search', search.trim());
       const res = await apiFetch<DailyResponse>(`/api/machinery/daily?${params.toString()}`);
       if (!res.ok || !res.data) {
-        throw new Error(res.error || 'Could not load daily machinery sheet.');
+        throwApiError(res, 'Could not load daily machinery sheet.');
       }
       return res.data;
     },
@@ -268,7 +277,7 @@ export function MachineryView() {
       if (weeklyMachineFilter !== 'all') params.set('machineryId', weeklyMachineFilter);
       const res = await apiFetch<WeeklyResponse>(`/api/machinery/weekly?${params.toString()}`);
       if (!res.ok || !res.data) {
-        throw new Error(res.error || 'Could not load weekly aggregation.');
+        throwApiError(res, 'Could not load weekly aggregation.');
       }
       return res.data;
     },
@@ -281,7 +290,7 @@ export function MachineryView() {
     queryFn: async () => {
       const res = await apiFetch<{ timesheets: MachineryTimesheetDTO[] }>('/api/timesheets');
       if (!res.ok || !res.data) {
-        throw new Error(res.error || 'Could not load timesheet snapshots.');
+        throwApiError(res, 'Could not load timesheet snapshots.');
       }
       return res.data.timesheets;
     },
@@ -479,9 +488,11 @@ export function MachineryView() {
     });
   }, [draftEditIds, draftEdits]);
 
-  const invalidateMachineryQueries = () => {
-    void queryClient.invalidateQueries({ queryKey: ['machinery'] });
-    void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+  const invalidateMachineryQueries = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['machinery'] }),
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+    ]);
   };
 
   // Batch save inline edits mutation
@@ -516,11 +527,11 @@ export function MachineryView() {
       });
       return res;
     },
-    onSuccess: (res) => {
+    onSuccess: async (res) => {
       if (res.ok) {
         setDraftEdits({});
         void deleteOfflineDraft(`machinery-sheet:${operationalDate}`);
-        invalidateMachineryQueries();
+        await invalidateMachineryQueries();
         notify({
           type: 'success',
           title: 'Daily sheet saved',
@@ -545,6 +556,7 @@ export function MachineryView() {
   const populateActiveMutation = useMutation({
     mutationFn: async () => {
       let created = 0;
+      let firstError: string | undefined;
       for (const m of unloggedActiveMachines) {
         const res = await apiFetch('/api/machinery/daily', {
           method: 'POST',
@@ -560,16 +572,35 @@ export function MachineryView() {
             operatorName: m.driverName || m.defaultOperatorName || '',
           }),
         });
-        if (res.ok) created += 1;
+        if (res.ok) {
+          created += 1;
+        } else if (!firstError) {
+          firstError = res.error;
+          if (res.status === 401 || res.status === 403) {
+            throwApiError(res, 'Could not initialize machinery rows.');
+          }
+        }
       }
-      return created;
+      if (created === 0 && firstError) {
+        throw new Error(firstError);
+      }
+      return { created, firstError };
     },
-    onSuccess: (created) => {
-      invalidateMachineryQueries();
+    onSuccess: async ({ created, firstError }) => {
+      await invalidateMachineryQueries();
       notify({
-        type: 'success',
+        type: firstError ? 'warning' : 'success',
         title: 'Active fleet initialized on sheet',
-        message: `Added ${created} active machine row(s) for ${operationalDate}.`,
+        message: firstError
+          ? `Added ${created} row(s), with warning: ${firstError}`
+          : `Added ${created} active machine row(s) for ${operationalDate}.`,
+      });
+    },
+    onError: (err) => {
+      notify({
+        type: 'error',
+        title: 'Could not initialize fleet rows',
+        message: err instanceof Error ? err.message : 'Request failed.',
       });
     },
   });
@@ -644,43 +675,55 @@ export function MachineryView() {
 
   const handleSaveMachine = async (e: React.FormEvent) => {
     e.preventDefault();
-    const payload = editingMachine
-      ? {
-          machineryCode: mCode,
-          name: mName,
-          owningCompany: mOwningCompany,
-          driverName: mDriverName,
-          category: mCategory,
-          plateNumber: mPlate,
-          status: mStatus,
-          notes: mNotes,
-        }
-      : {
-          name: mName,
-          owningCompany: mOwningCompany,
-          driverName: mDriverName,
-          category: mCategory || 'General',
-        };
+    if (savingMachine) return;
+    setSavingMachine(true);
+    try {
+      const payload = editingMachine
+        ? {
+            machineryCode: mCode,
+            name: mName,
+            owningCompany: mOwningCompany,
+            driverName: mDriverName,
+            category: mCategory,
+            plateNumber: mPlate,
+            status: mStatus,
+            notes: mNotes,
+          }
+        : {
+            name: mName,
+            owningCompany: mOwningCompany,
+            driverName: mDriverName,
+            category: mCategory || 'General',
+          };
 
-    const res = editingMachine
-      ? await apiFetch(`/api/machinery/${editingMachine._id}`, {
-          method: 'PATCH',
-          body: JSON.stringify(payload),
-        })
-      : await apiFetch('/api/machinery', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
-    if (!res.ok) {
-      notify({ type: 'error', title: 'Could not save machine', message: res.error });
-      return;
+      const res = editingMachine
+        ? await apiFetch(`/api/machinery/${editingMachine._id}`, {
+            method: 'PATCH',
+            body: JSON.stringify(payload),
+          })
+        : await apiFetch('/api/machinery', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          });
+      if (!res.ok) {
+        notify({ type: 'error', title: 'Could not save machine', message: res.error });
+        return;
+      }
+      notify({
+        type: 'success',
+        title: editingMachine ? 'Machine updated' : 'Machine registered',
+      });
+      setMachineModalOpen(false);
+      await invalidateMachineryQueries();
+    } catch (err) {
+      notify({
+        type: 'error',
+        title: 'Could not save machine',
+        message: err instanceof Error ? err.message : 'Network error.',
+      });
+    } finally {
+      setSavingMachine(false);
     }
-    notify({
-      type: 'success',
-      title: editingMachine ? 'Machine updated' : 'Machine registered',
-    });
-    setMachineModalOpen(false);
-    invalidateMachineryQueries();
   };
 
   // Single Daily Log Modal
@@ -720,59 +763,65 @@ export function MachineryView() {
 
   const handleSaveDailyModal = async (e: React.FormEvent) => {
     e.preventDefault();
-    const body: Record<string, unknown> = {
-      dailyStatus: dStatus,
-      entryTime: dStatus === 'working' ? dEntry : '',
-      break1Time: dStatus === 'working' ? dBreak1 : '',
-      break2Time: dStatus === 'working' ? dBreak2 : '',
-      exitTime: dStatus === 'working' ? dExit : '',
-      allowOvernight: dOvernight,
-      operatorName: dDriver,
-      workLocation: dLocation,
-      notes: dNotes,
-    };
+    if (savingDaily) return;
+    setSavingDaily(true);
+    try {
+      const body: Record<string, unknown> = {
+        dailyStatus: dStatus,
+        entryTime: dStatus === 'working' ? dEntry : '',
+        break1Time: dStatus === 'working' ? dBreak1 : '',
+        break2Time: dStatus === 'working' ? dBreak2 : '',
+        exitTime: dStatus === 'working' ? dExit : '',
+        allowOvernight: dOvernight,
+        operatorName: dDriver,
+        workLocation: dLocation,
+        notes: dNotes,
+      };
 
-    const res = editingDaily
-      ? await resilientMutate({
-          endpoint: `/api/machinery/daily/${editingDaily._id}`,
-          method: 'PATCH',
-          body: { ...body, expectedVersion: editingDaily.version },
-          entityLabel: `${editingDaily.machineryNameSnapshot || 'Machine'} daily log`,
-          operationalDate,
-          baseVersion: editingDaily.version,
-          allowOfflineQueue: true,
-        })
-      : await resilientMutate({
-          endpoint: '/api/machinery/daily',
-          method: 'POST',
-          body: {
-            ...body,
+      const res = editingDaily
+        ? await resilientMutate({
+            endpoint: `/api/machinery/daily/${editingDaily._id}`,
+            method: 'PATCH',
+            body: { ...body, expectedVersion: editingDaily.version },
+            entityLabel: `${editingDaily.machineryNameSnapshot || 'Machine'} daily log`,
             operationalDate,
-            machineryId: dMachineryId,
-            sessionNumber: Number(dSession) || 1,
-          },
-          entityLabel: `Machinery daily log (${operationalDate})`,
-          operationalDate,
-          allowOfflineQueue: true,
-        });
+            baseVersion: editingDaily.version,
+            allowOfflineQueue: true,
+          })
+        : await resilientMutate({
+            endpoint: '/api/machinery/daily',
+            method: 'POST',
+            body: {
+              ...body,
+              operationalDate,
+              machineryId: dMachineryId,
+              sessionNumber: Number(dSession) || 1,
+            },
+            entityLabel: `Machinery daily log (${operationalDate})`,
+            operationalDate,
+            allowOfflineQueue: true,
+          });
 
-    if (res.ok) {
-      if (editingDaily) {
-        setDraftEdits((prev) => {
-          const next = { ...prev };
-          delete next[editingDaily._id];
-          persistDraftToIdb(next);
-          return next;
-        });
+      if (res.ok) {
+        if (editingDaily) {
+          setDraftEdits((prev) => {
+            const next = { ...prev };
+            delete next[editingDaily._id];
+            persistDraftToIdb(next);
+            return next;
+          });
+        }
+        notify({ type: 'success', title: 'Machinery daily record saved' });
+        setDailyModalOpen(false);
+        await invalidateMachineryQueries();
+      } else if (res.queuedOffline) {
+        notify({ type: 'warning', title: 'Saved offline', message: res.error });
+        setDailyModalOpen(false);
+      } else {
+        notify({ type: 'error', title: 'Validation error', message: res.error });
       }
-      notify({ type: 'success', title: 'Machinery daily record saved' });
-      setDailyModalOpen(false);
-      invalidateMachineryQueries();
-    } else if (res.queuedOffline) {
-      notify({ type: 'warning', title: 'Saved offline', message: res.error });
-      setDailyModalOpen(false);
-    } else {
-      notify({ type: 'error', title: 'Validation error', message: res.error });
+    } finally {
+      setSavingDaily(false);
     }
   };
 
@@ -984,12 +1033,29 @@ export function MachineryView() {
     : availableTabs[0]?.id ?? 'daily';
 
   const isLoading =
-    (canViewDaily && dailyQuery.isLoading) ||
-    ((canViewFleet || canCreateDaily) && registryQuery.isLoading);
-  const queryError =
-    (canViewDaily && dailyQuery.error instanceof Error && dailyQuery.error.message) ||
-    (canViewFleet && registryQuery.error instanceof Error && registryQuery.error.message) ||
-    null;
+    (activeTab === 'daily' && canViewDaily && dailyQuery.isLoading && !dailyQuery.data) ||
+    (activeTab === 'registry' && canViewFleet && registryQuery.isLoading && !registryQuery.data);
+
+  const blockingError =
+    activeTab === 'daily'
+      ? canViewDaily && !dailyQuery.data
+        ? dailyQuery.error
+        : null
+      : activeTab === 'registry'
+        ? canViewFleet && !registryQuery.data
+          ? registryQuery.error
+          : null
+        : null;
+
+  const backgroundRefreshError =
+    activeTab === 'daily'
+      ? (canViewDaily && dailyQuery.data ? dailyQuery.error : null) ||
+        (canViewFleet && !registryQuery.data ? registryQuery.error : null)
+      : activeTab === 'registry'
+        ? canViewFleet && registryQuery.data
+          ? registryQuery.error
+          : null
+        : null;
 
   return (
     <div className="space-y-5 pb-20">
@@ -1051,14 +1117,24 @@ export function MachineryView() {
         ))}
       </div>
 
-      {isLoading ? (
-        <LoadingState rows={6} />
-      ) : queryError ? (
+      {backgroundRefreshError ? (
         <ErrorState
-          message={queryError}
+          error={backgroundRefreshError}
           onRetry={() => {
             if (canViewDaily) void dailyQuery.refetch();
-            if (canViewFleet) void registryQuery.refetch();
+            if (canViewFleet || canCreateDaily) void registryQuery.refetch();
+          }}
+        />
+      ) : null}
+
+      {isLoading ? (
+        <LoadingState rows={6} />
+      ) : blockingError ? (
+        <ErrorState
+          error={blockingError}
+          onRetry={() => {
+            if (canViewDaily) void dailyQuery.refetch();
+            if (canViewFleet || canCreateDaily) void registryQuery.refetch();
           }}
         />
       ) : activeTab === 'daily' ? (
@@ -1512,11 +1588,11 @@ export function MachineryView() {
             </div>
           </FilterBar>
 
-          {weeklyQuery.isLoading ? (
+          {weeklyQuery.isLoading && !weeklyQuery.data ? (
             <LoadingState rows={5} />
-          ) : weeklyQuery.error instanceof Error ? (
+          ) : weeklyQuery.error && !weeklyQuery.data ? (
             <ErrorState
-              message={weeklyQuery.error.message}
+              error={weeklyQuery.error}
               onRetry={() => void weeklyQuery.refetch()}
             />
           ) : weeklyQuery.data ? (
@@ -1656,7 +1732,14 @@ export function MachineryView() {
               <h2 className="font-display text-sm font-semibold text-zinc-200">
                 Issued Weekly Timesheet Snapshots ({timesheetsQuery.data?.length ?? 0})
               </h2>
-              {!timesheetsQuery.data || timesheetsQuery.data.length === 0 ? (
+              {timesheetsQuery.isLoading && !timesheetsQuery.data ? (
+                <LoadingState rows={3} />
+              ) : timesheetsQuery.error && !timesheetsQuery.data ? (
+                <ErrorState
+                  error={timesheetsQuery.error}
+                  onRetry={() => void timesheetsQuery.refetch()}
+                />
+              ) : !timesheetsQuery.data || timesheetsQuery.data.length === 0 ? (
                 <EmptyState
                   title="No formal weekly snapshots issued yet"
                   description="Click Issue on any machine row above to archive and export a formal weekly timesheet."
@@ -2025,16 +2108,22 @@ export function MachineryView() {
           <div className="flex justify-end gap-2 border-t border-white/[0.08] pt-3">
             <button
               type="button"
+              disabled={savingMachine}
               onClick={() => setMachineModalOpen(false)}
-              className="rounded-md border border-white/[0.08] bg-[#161920] px-3.5 py-2 text-xs font-medium text-zinc-300 hover:bg-white/[0.06]"
+              className="rounded-md border border-white/[0.08] bg-[#161920] px-3.5 py-2 text-xs font-medium text-zinc-300 hover:bg-white/[0.06] disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500"
+              disabled={savingMachine}
+              className="rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
             >
-              {editingMachine ? 'Save Changes' : 'Add Machinery'}
+              {savingMachine
+                ? 'Saving...'
+                : editingMachine
+                  ? 'Save Changes'
+                  : 'Add Machinery'}
             </button>
           </div>
         </form>
@@ -2192,16 +2281,18 @@ export function MachineryView() {
           <div className="flex justify-end gap-2 border-t border-white/[0.08] pt-3">
             <button
               type="button"
+              disabled={savingDaily}
               onClick={() => setDailyModalOpen(false)}
-              className="rounded-md border border-white/[0.08] bg-[#161920] px-3.5 py-2 text-xs font-medium text-zinc-300 hover:bg-white/[0.06]"
+              className="rounded-md border border-white/[0.08] bg-[#161920] px-3.5 py-2 text-xs font-medium text-zinc-300 hover:bg-white/[0.06] disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500"
+              disabled={savingDaily}
+              className="rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
             >
-              Save Row
+              {savingDaily ? 'Saving...' : 'Save Row'}
             </button>
           </div>
         </form>

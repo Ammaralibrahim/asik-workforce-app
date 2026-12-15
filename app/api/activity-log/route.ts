@@ -4,6 +4,8 @@ import { ActivityLogModel } from '@/lib/db/models/ActivityLog';
 import { requirePermission } from '@/lib/rbac/engine';
 import { apiSuccess, handleRouteError } from '@/lib/api-helpers';
 
+export const dynamic = 'force-dynamic';
+
 export function buildAuditFilter(searchParams: URLSearchParams): Record<string, unknown> {
   const entityType = searchParams.get('entityType')?.trim();
   const actionType = searchParams.get('actionType')?.trim();

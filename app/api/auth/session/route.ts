@@ -1,14 +1,19 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { connectToDatabase, isMongoConfigured } from '@/lib/db/mongoose';
 import { UserModel, type UserAccountStatus } from '@/lib/db/models/User';
-import { clearSessionCookie, getCurrentSession } from '@/lib/auth/session';
+import {
+  clearSessionCookie,
+  NO_CACHE_AUTH_HEADERS,
+  SESSION_COOKIE_NAME,
+  verifySessionToken,
+} from '@/lib/auth/session';
 import { ensureRbacInitialized } from '@/lib/rbac/bootstrap';
 import { getEffectivePermissions } from '@/lib/rbac/engine';
 import type { UserSession } from '@/types/domain';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   if (!isMongoConfigured()) {
     return NextResponse.json(
       {
@@ -22,7 +27,7 @@ export async function GET() {
           dbConnected: false,
         },
       },
-      { headers: { 'Cache-Control': 'no-store' } }
+      { headers: NO_CACHE_AUTH_HEADERS }
     );
   }
 
@@ -31,7 +36,8 @@ export async function GET() {
     await ensureRbacInitialized();
 
     const userCount = await UserModel.countDocuments();
-    const session = await getCurrentSession();
+    const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+    const session = token ? await verifySessionToken(token) : null;
 
     if (!session) {
       return NextResponse.json(
@@ -46,7 +52,7 @@ export async function GET() {
             dbConnected: true,
           },
         },
-        { headers: { 'Cache-Control': 'no-store' } }
+        { headers: NO_CACHE_AUTH_HEADERS }
       );
     }
 
@@ -74,9 +80,9 @@ export async function GET() {
             dbConnected: true,
           },
         },
-        { headers: { 'Cache-Control': 'no-store' } }
+        { headers: NO_CACHE_AUTH_HEADERS }
       );
-      clearSessionCookie(res);
+      clearSessionCookie(res, req);
       return res;
     }
 
@@ -94,7 +100,7 @@ export async function GET() {
             dbConnected: true,
           },
         },
-        { headers: { 'Cache-Control': 'no-store' } }
+        { headers: NO_CACHE_AUTH_HEADERS }
       );
     }
 
@@ -129,7 +135,7 @@ export async function GET() {
           dbConnected: true,
         },
       },
-      { headers: { 'Cache-Control': 'no-store' } }
+      { headers: NO_CACHE_AUTH_HEADERS }
     );
   } catch (err) {
     console.error('[ASIK session check error]', err);
@@ -146,7 +152,7 @@ export async function GET() {
           dbConnected: false,
         },
       },
-      { status: 503 }
+      { status: 503, headers: NO_CACHE_AUTH_HEADERS }
     );
   }
 }

@@ -14,7 +14,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { useAppStore } from '@/stores/app-store';
-import { apiFetch, resilientMutate } from '@/lib/client-api';
+import { apiFetch, resilientMutate, throwApiError } from '@/lib/client-api';
 import {
   deleteOfflineDraft,
   getOfflineDraft,
@@ -134,7 +134,7 @@ export function AttendanceView() {
       if (search.trim()) params.set('search', search.trim());
       const res = await apiFetch<AttendanceResponse>(`/api/attendance?${params.toString()}`);
       if (!res.ok || !res.data) {
-        throw new Error(res.error || 'Could not load attendance.');
+        throwApiError(res, 'Could not load attendance.');
       }
       return res.data;
     },
@@ -977,15 +977,11 @@ export function AttendanceView() {
         </select>
       </FilterBar>
 
-      {attendanceQuery.isLoading ? (
+      {attendanceQuery.isLoading && !data ? (
         <LoadingState rows={6} />
-      ) : attendanceQuery.isError ? (
+      ) : attendanceQuery.isError && !data ? (
         <ErrorState
-          message={
-            attendanceQuery.error instanceof Error
-              ? attendanceQuery.error.message
-              : 'Could not load attendance.'
-          }
+          error={attendanceQuery.error}
           onRetry={() => attendanceQuery.refetch()}
         />
       ) : !data || data.records.length === 0 ? (

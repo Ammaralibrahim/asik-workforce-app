@@ -3,8 +3,13 @@
 import React, { useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { Download, ShieldCheck } from 'lucide-react';
+import { useAppStore } from '@/stores/app-store';
 import { usePermissions } from '@/hooks/use-permissions';
-import { apiFetch } from '@/lib/client-api';
+import {
+  apiFetch,
+  downloadAuthenticatedFile,
+  throwApiError,
+} from '@/lib/client-api';
 import { formatDateTimeDamascus } from '@/lib/timezone';
 import { ErrorState, LoadingState, SearchInput } from '@/components/ui/DataStates';
 
@@ -38,6 +43,7 @@ interface AuditResponse {
 }
 
 export function RbacAuditTab() {
+  const notify = useAppStore((s) => s.notify);
   const { can } = usePermissions();
   const canExport = can('audit.logs.export');
 
@@ -61,7 +67,7 @@ export function RbacAuditTab() {
 
       const res = await apiFetch<AuditResponse>(`/api/activity-log?${params.toString()}`);
       if (!res.ok || !res.data) {
-        throw new Error(res.error || 'Could not load security audit logs.');
+        throwApiError(res, 'Could not load security audit logs.');
       }
       return res.data;
     },
@@ -77,15 +83,11 @@ export function RbacAuditTab() {
     return `/api/activity-log/export?${params.toString()}`;
   };
 
-  if (query.isLoading) return <LoadingState rows={6} />;
-  if (query.isError) {
+  if (query.isLoading && !query.data) return <LoadingState rows={6} />;
+  if (query.isError && !query.data) {
     return (
       <ErrorState
-        message={
-          query.error instanceof Error
-            ? query.error.message
-            : 'Could not load audit trail.'
-        }
+        error={query.error}
         onRetry={() => query.refetch()}
       />
     );
@@ -165,13 +167,27 @@ export function RbacAuditTab() {
 
         {canExport ? (
           <div className="flex items-center gap-2">
-            <a
-              href={exportUrl('csv')}
+            <button
+              type="button"
+              onClick={async () => {
+                const dl = await downloadAuthenticatedFile({
+                  url: exportUrl('csv'),
+                  fallbackFileName: 'ASIK-Audit-Log.csv',
+                  acceptMime: 'text/csv',
+                });
+                if (!dl.ok) {
+                  notify({
+                    type: 'error',
+                    title: 'Audit export failed',
+                    message: dl.error,
+                  });
+                }
+              }}
               className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06]"
             >
               <Download className="h-3.5 w-3.5" />
               Export CSV
-            </a>
+            </button>
           </div>
         ) : null}
       </div>

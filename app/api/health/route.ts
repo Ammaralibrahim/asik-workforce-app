@@ -3,6 +3,8 @@ import mongoose from 'mongoose';
 import { connectToDatabase, isMongoConfigured } from '@/lib/db/mongoose';
 import { getDamascusToday, OPERATIONAL_TIMEZONE } from '@/lib/timezone';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   const configured = isMongoConfigured();
   let dbConnected = false;
@@ -18,14 +20,17 @@ export async function GET() {
     }
   }
 
-  return NextResponse.json({
-    ok: true,
-    data: {
-      configured,
-      dbConnected,
-      dbError,
-      timezone: OPERATIONAL_TIMEZONE,
-      operationalDateToday: getDamascusToday(),
+  return NextResponse.json(
+    {
+      ok: true,
+      data: {
+        configured,
+        dbConnected,
+        dbError,
+        timezone: OPERATIONAL_TIMEZONE,
+        operationalDateToday: getDamascusToday(),
+      },
     },
-  });
+    { headers: { 'Cache-Control': 'no-store' } }
+  );
 }

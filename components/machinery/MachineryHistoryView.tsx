@@ -16,7 +16,12 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { apiFetch, downloadReportFile, resilientMutate } from '@/lib/client-api';
+import {
+  apiFetch,
+  downloadReportFile,
+  resilientMutate,
+  throwApiError,
+} from '@/lib/client-api';
 import {
   formatMinutesToDecimalHours,
   formatMinutesToHHMM,
@@ -210,7 +215,7 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
         `/api/machinery/${machineryId}/history?${queryParams}`
       );
       if (!res.ok || !res.data) {
-        throw new Error(res.error || 'Could not load machinery history.');
+        throwApiError(res, 'Could not load machinery history.');
       }
       return res.data;
     },
@@ -308,7 +313,7 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
       }
       notify({ type: 'success', title: 'Machinery profile updated' });
       setEditMachineOpen(false);
-      void queryClient.invalidateQueries({ queryKey: ['machinery'] });
+      await queryClient.invalidateQueries({ queryKey: ['machinery'] });
     } finally {
       setSavingMachine(false);
     }
@@ -392,8 +397,10 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
           title: editingRecord ? 'Working record updated' : 'Working record logged',
         });
         setRecordModalOpen(false);
-        void queryClient.invalidateQueries({ queryKey: ['machinery'] });
-        void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['machinery'] }),
+          queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+        ]);
       } else if (res.queuedOffline) {
         notify({ type: 'warning', title: 'Saved offline', message: res.error });
         setRecordModalOpen(false);
@@ -479,11 +486,7 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
         </Link>
         <ErrorState
           title="Unable to load machinery history"
-          message={
-            historyQuery.error instanceof Error
-              ? historyQuery.error.message
-              : 'An unexpected error occurred while loading historical activity.'
-          }
+          error={historyQuery.error}
           onRetry={() => void historyQuery.refetch()}
         />
       </div>

@@ -8,6 +8,8 @@ import { getDamascusToday } from '@/lib/timezone';
 import { recordActivityLog } from '@/lib/audit';
 import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
 
+export const dynamic = 'force-dynamic';
+
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 interface ParsedWorkerImportRow {

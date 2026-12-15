@@ -12,6 +12,8 @@ import { rbacCreateRoleSchema } from '@/lib/validation/schemas';
 import { recordActivityLog } from '@/lib/audit';
 import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
 
+export const dynamic = 'force-dynamic';
+
 function slugifyRoleName(name: string): string {
   const base = name
     .toLowerCase()

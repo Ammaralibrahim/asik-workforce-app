@@ -27,7 +27,11 @@ import {
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/stores/app-store';
 import { usePermissions } from '@/hooks/use-permissions';
-import { apiFetch } from '@/lib/client-api';
+import {
+  ApiError,
+  apiFetch,
+  subscribeAuthUnauthorized,
+} from '@/lib/client-api';
 import { DateSelector, NotificationSystem } from '@/components/ui/OperationalControls';
 import { AuthScreen } from '@/components/auth/AuthScreen';
 import { SyncQueueModal } from './SyncQueueModal';
@@ -191,10 +195,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         }
       } catch (err) {
         if (!silent) {
-          const message =
-            err instanceof Error && err.name === 'AbortError'
-              ? 'Server session request timed out. Please retry.'
-              : 'Unable to reach the workspace server. Please retry.';
+          const isTimeout =
+            (err instanceof ApiError && err.isTimeout) ||
+            (err instanceof Error && err.name === 'AbortError');
+          const message = isTimeout
+            ? 'Server session request timed out. Please retry.'
+            : 'Unable to reach the workspace server. Please retry.';
           setDbError(message);
           setAuthMeta({
             authenticated: false,
@@ -221,6 +227,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }, 0);
     return () => clearTimeout(t);
   }, [loadSession, refreshQueue]);
+
+  // Coordinate genuine 401 session expiration cleanly across all modules via single-flight /api/auth/session verification.
+  // Note: 403 FORBIDDEN never triggers this path and never logs a signed-in user out.
+  useEffect(() => {
+    if (!authMeta.authenticated) return;
+    let verificationInFlight: Promise<void> | null = null;
+
+    return subscribeAuthUnauthorized(() => {
+      if (verificationInFlight) return;
+      verificationInFlight = (async () => {
+        try {
+          const sessionRes = await apiFetch<SessionResponse>('/api/auth/session', {
+            timeoutMs: 8000,
+            cache: 'no-store',
+          });
+          if (sessionRes.data) {
+            if (!sessionRes.data.authenticated) {
+              queryClient.clear();
+              setAuthMeta(sessionRes.data);
+              setUser(null);
+              setPermissions([]);
+            } else {
+              setAuthMeta(sessionRes.data);
+              setUser(sessionRes.data.user);
+              setPermissions(sessionRes.data.permissions ?? []);
+            }
+          }
+        } catch {
+          // Do not force sign out on transient network or 503 unavailability
+        } finally {
+          verificationInFlight = null;
+        }
+      })();
+    });
+  }, [authMeta.authenticated, queryClient, setUser, setPermissions]);
 
   // Silently sync effective permissions & session validity on window focus / visibility change
   useEffect(() => {

@@ -7,6 +7,8 @@ import { computeMachineryHistoryView } from '@/lib/reports/machinery-history-ser
 import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
 import type { MachineryDTO, MachineryDailyRecordDTO } from '@/types/domain';
 
+export const dynamic = 'force-dynamic';
+
 function serializeMachine(doc: Record<string, unknown>): MachineryDTO {
   return {
     _id: String(doc._id),

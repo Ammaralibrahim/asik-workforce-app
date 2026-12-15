@@ -13,8 +13,10 @@ import { getSuperAdminRole } from '@/lib/rbac/bootstrap';
 import { ALL_PERMISSION_KEYS } from '@/lib/rbac/catalog';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { recordActivityLog } from '@/lib/audit';
-import { apiError, handleRouteError } from '@/lib/api-helpers';
+import { apiError, handleRouteError, NO_CACHE_API_HEADERS } from '@/lib/api-helpers';
 import type { UserSession } from '@/types/domain';
+
+export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
@@ -108,14 +110,17 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    const res = NextResponse.json({
-      ok: true,
-      data: {
-        user: sessionPayload,
-        permissions: [...ALL_PERMISSION_KEYS],
+    const res = NextResponse.json(
+      {
+        ok: true,
+        data: {
+          user: sessionPayload,
+          permissions: [...ALL_PERMISSION_KEYS],
+        },
       },
-    });
-    attachSessionCookie(res, token);
+      { headers: NO_CACHE_API_HEADERS }
+    );
+    attachSessionCookie(res, token, req);
     return res;
   } catch (err) {
     return handleRouteError(err, 'POST /api/auth/setup');

@@ -9,6 +9,8 @@ import { isValidDateString, getDamascusToday } from '@/lib/timezone';
 import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
 import type { AttendanceStatus } from '@/types/domain';
 
+export const dynamic = 'force-dynamic';
+
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 function cellText(val: ExcelJS.CellValue): string {

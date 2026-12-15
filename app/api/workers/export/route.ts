@@ -5,7 +5,9 @@ import { WorkerModel } from '@/lib/db/models/Worker';
 import { requirePermission } from '@/lib/rbac/engine';
 import { getOrCreateSettings } from '@/lib/settings-service';
 import { formatDamascusTimestamp, getDamascusToday } from '@/lib/timezone';
-import { handleRouteError } from '@/lib/api-helpers';
+import { handleRouteError, NO_CACHE_API_HEADERS } from '@/lib/api-helpers';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
   try {
@@ -86,6 +88,7 @@ export async function GET(req: NextRequest) {
     return new NextResponse(Buffer.from(buffer), {
       status: 200,
       headers: {
+        ...NO_CACHE_API_HEADERS,
         'Content-Type':
           'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'Content-Disposition': `attachment; filename="${filename}"`,

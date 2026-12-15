@@ -13,7 +13,11 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '@/stores/app-store';
 import { usePermissions } from '@/hooks/use-permissions';
-import { apiFetch } from '@/lib/client-api';
+import {
+  apiFetch,
+  downloadReportFile,
+  throwApiError,
+} from '@/lib/client-api';
 import { formatMinutesToHHMM } from '@/lib/machinery-calc';
 import { PageHeader, StatCard } from '@/components/ui/PagePrimitives';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -107,6 +111,8 @@ export function DashboardView() {
   const canDownloadReports = can('reports.center.download');
   const canViewAudit = can('audit.logs.view');
 
+  const notify = useAppStore((s) => s.notify);
+
   const dashboardQuery = useQuery({
     queryKey: ['dashboard', operationalDate],
     enabled: canViewDashboard,
@@ -115,7 +121,7 @@ export function DashboardView() {
         `/api/dashboard?date=${encodeURIComponent(operationalDate)}`
       );
       if (!res.ok || !res.data) {
-        throw new Error(res.error || 'Could not load operational dashboard.');
+        throwApiError(res, 'Could not load operational dashboard.');
       }
       return res.data;
     },
@@ -177,15 +183,11 @@ export function DashboardView() {
         }
       />
 
-      {dashboardQuery.isLoading ? (
+      {dashboardQuery.isLoading && !data ? (
         <LoadingState rows={6} />
-      ) : dashboardQuery.isError ? (
+      ) : dashboardQuery.isError && !data ? (
         <ErrorState
-          message={
-            dashboardQuery.error instanceof Error
-              ? dashboardQuery.error.message
-              : 'Could not load operational dashboard.'
-          }
+          error={dashboardQuery.error}
           onRetry={() => dashboardQuery.refetch()}
         />
       ) : data ? (
@@ -571,12 +573,26 @@ export function DashboardView() {
                             </div>
                           </div>
                           {canDownloadReports ? (
-                            <a
-                              href={`/api/reports/${rep._id}/download`}
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const dl = await downloadReportFile({
+                                  url: `/api/reports/${rep._id}/download`,
+                                  format: rep.format,
+                                  fallbackFileName: `ASIK-Report-${rep.operationalDate}.${rep.format}`,
+                                });
+                                if (!dl.ok) {
+                                  notify({
+                                    type: 'error',
+                                    title: 'Report download failed',
+                                    message: dl.error,
+                                  });
+                                }
+                              }}
                               className="rounded border border-white/[0.08] bg-[#161920] px-2.5 py-1 font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
                             >
                               Download
-                            </a>
+                            </button>
                           ) : null}
                         </div>
                       ))}

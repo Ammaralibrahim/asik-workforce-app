@@ -6,7 +6,9 @@ import { requirePermission } from '@/lib/rbac/engine';
 import { renderDatasetToPdfBuffer } from '@/lib/reports/arabic-pdf';
 import { renderDatasetToExcelBuffer } from '@/lib/reports/excel-generator';
 import type { ReportDataset } from '@/lib/reports/types';
-import { apiError, handleRouteError } from '@/lib/api-helpers';
+import { apiError, handleRouteError, NO_CACHE_API_HEADERS } from '@/lib/api-helpers';
+
+export const dynamic = 'force-dynamic';
 
 const XLSX_MIME =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -87,11 +89,11 @@ export async function GET(
     return new NextResponse(new Uint8Array(buffer), {
       status: 200,
       headers: {
+        ...NO_CACHE_API_HEADERS,
         'Content-Type': contentType,
         'Content-Disposition': buildSafeContentDisposition(report.fileName),
         'Content-Length': String(buffer.byteLength),
         'X-Content-Type-Options': 'nosniff',
-        'Cache-Control': 'no-store, no-cache, must-revalidate',
       },
     });
   } catch (err) {

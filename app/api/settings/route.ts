@@ -6,6 +6,8 @@ import { settingsUpdateSchema } from '@/lib/validation/schemas';
 import { recordActivityLog } from '@/lib/audit';
 import { apiSuccess, handleRouteError } from '@/lib/api-helpers';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: NextRequest) {
   try {
     const resolved = await requirePermission(req, [

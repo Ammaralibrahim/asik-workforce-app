@@ -6,6 +6,8 @@ import {
 import { requirePermission } from '@/lib/rbac/engine';
 import { apiSuccess, handleRouteError } from '@/lib/api-helpers';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: NextRequest) {
   try {
     const resolved = await requirePermission(req, [

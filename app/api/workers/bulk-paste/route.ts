@@ -9,6 +9,8 @@ import { generateNextWorkerCodes } from '@/lib/code-generator';
 import { recordActivityLog } from '@/lib/audit';
 import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
 
+export const dynamic = 'force-dynamic';
+
 const previewSchema = z.object({
   action: z.literal('preview'),
   rawText: z.string().min(1, 'Paste at least one worker name').max(100_000),

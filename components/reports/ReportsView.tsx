@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '@/stores/app-store';
 import { usePermissions } from '@/hooks/use-permissions';
-import { apiFetch, downloadReportFile } from '@/lib/client-api';
+import { apiFetch, downloadReportFile, throwApiError } from '@/lib/client-api';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/ui/PagePrimitives';
 import { DataTable, DataColumn } from '@/components/ui/DataTable';
@@ -167,7 +167,7 @@ export function ReportsView() {
     queryFn: async () => {
       const res = await apiFetch<{ reports: GeneratedReportSummary[] }>('/api/reports');
       if (!res.ok || !res.data) {
-        throw new Error(res.error || 'Could not load report archive.');
+        throwApiError(res, 'Could not load report archive.');
       }
       return res.data.reports;
     },
@@ -1108,15 +1108,11 @@ export function ReportsView() {
         <h2 className="font-display text-sm font-semibold text-zinc-100">
           Generated Reports Archive
         </h2>
-        {archiveQuery.isLoading ? (
+        {archiveQuery.isLoading && !archiveQuery.data ? (
           <LoadingState rows={4} />
-        ) : archiveQuery.isError ? (
+        ) : archiveQuery.isError && !archiveQuery.data ? (
           <ErrorState
-            message={
-              archiveQuery.error instanceof Error
-                ? archiveQuery.error.message
-                : 'Could not load report archive.'
-            }
+            error={archiveQuery.error}
             onRetry={() => archiveQuery.refetch()}
           />
         ) : archive.length === 0 ? (

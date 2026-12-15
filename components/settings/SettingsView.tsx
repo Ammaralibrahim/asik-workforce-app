@@ -6,7 +6,7 @@ import { Save, KeyRound, Database, Sliders, ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/stores/app-store';
 import { usePermissions } from '@/hooks/use-permissions';
-import { apiFetch } from '@/lib/client-api';
+import { apiFetch, throwApiError } from '@/lib/client-api';
 import { PageHeader } from '@/components/ui/PagePrimitives';
 import { ErrorState, LoadingState } from '@/components/ui/DataStates';
 import { AccessControlHub } from '@/components/settings/rbac/AccessControlHub';
@@ -50,7 +50,7 @@ export function SettingsView() {
     queryFn: async () => {
       const res = await apiFetch<{ settings: ApplicationSettingsDTO }>('/api/settings');
       if (!res.ok || !res.data) {
-        throw new Error(res.error || 'Could not load settings.');
+        throwApiError(res, 'Could not load settings.');
       }
       return res.data.settings;
     },
@@ -171,15 +171,11 @@ export function SettingsView() {
           {/* Organization & Report Configuration */}
           {canViewGeneral ? (
             <div className="lg:col-span-7">
-              {settingsQuery.isLoading ? (
+              {settingsQuery.isLoading && !settingsQuery.data ? (
                 <LoadingState rows={5} />
-              ) : settingsQuery.isError ? (
+              ) : settingsQuery.isError && !settingsQuery.data ? (
                 <ErrorState
-                  message={
-                    settingsQuery.error instanceof Error
-                      ? settingsQuery.error.message
-                      : 'Could not load settings.'
-                  }
+                  error={settingsQuery.error}
                   onRetry={() => settingsQuery.refetch()}
                 />
               ) : settings ? (

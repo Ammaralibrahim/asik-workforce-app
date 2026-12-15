@@ -100,6 +100,8 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       try {
         const res = await fetch(item.endpoint, {
           method: item.method,
+          credentials: 'include',
+          cache: 'no-store',
           headers: {
             'Content-Type': 'application/json',
             'X-Requested-With': 'ASIK-Client',
@@ -110,6 +112,13 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         if (res.ok && json.ok !== false) {
           await removeSyncMutation(item.id);
           synced++;
+        } else if (res.status === 401) {
+          await updateSyncMutation({
+            ...item,
+            status: 'pending',
+            errorMessage: json.error || 'Authentication required to finish syncing.',
+          });
+          failed++;
         } else if (res.status === 409 && json.code === 'SYNC_CONFLICT') {
           await updateSyncMutation({
             ...item,
@@ -167,6 +176,8 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     try {
       const res = await fetch(item.endpoint, {
         method: item.method,
+        credentials: 'include',
+        cache: 'no-store',
         headers: {
           'Content-Type': 'application/json',
           'X-Requested-With': 'ASIK-Client',

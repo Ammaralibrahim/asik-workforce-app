@@ -13,7 +13,11 @@ import {
   X,
   CheckCircle2,
 } from 'lucide-react';
-import { apiFetch } from '@/lib/client-api';
+import {
+  apiFetch,
+  downloadAuthenticatedFile,
+  throwApiError,
+} from '@/lib/client-api';
 import { useAppStore } from '@/stores/app-store';
 import { usePermissions } from '@/hooks/use-permissions';
 import { PageHeader } from '@/components/ui/PagePrimitives';
@@ -154,7 +158,7 @@ export function WorkersView() {
 
       const res = await apiFetch<WorkersResponse>(`/api/workers?${params.toString()}`);
       if (!res.ok || !res.data) {
-        throw new Error(res.error || 'Failed to load workers.');
+        throwApiError(res, 'Failed to load workers.');
       }
       return res.data;
     },
@@ -511,14 +515,28 @@ export function WorkersView() {
               </button>
             ) : null}
             {canExport ? (
-              <a
-                href="/api/workers/export"
-                download
+              <button
+                type="button"
+                onClick={async () => {
+                  const dl = await downloadAuthenticatedFile({
+                    url: '/api/workers/export',
+                    fallbackFileName: 'ASIK-T2-Workers.xlsx',
+                    acceptMime:
+                      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                  });
+                  if (!dl.ok) {
+                    notify({
+                      type: 'error',
+                      title: 'Workers export failed',
+                      message: dl.error,
+                    });
+                  }
+                }}
                 className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
               >
                 <Download className="h-3.5 w-3.5" />
                 Export Excel
-              </a>
+              </button>
             ) : null}
             {canCreate ? (
               <button
@@ -573,15 +591,11 @@ export function WorkersView() {
         </select>
       </FilterBar>
 
-      {workersQuery.isLoading ? (
+      {workersQuery.isLoading && !workersQuery.data ? (
         <LoadingState rows={6} />
-      ) : workersQuery.isError ? (
+      ) : workersQuery.isError && !workersQuery.data ? (
         <ErrorState
-          message={
-            workersQuery.error instanceof Error
-              ? workersQuery.error.message
-              : 'Failed to load workers.'
-          }
+          error={workersQuery.error}
           onRetry={() => workersQuery.refetch()}
         />
       ) : workers.length === 0 ? (

@@ -8,6 +8,8 @@ import { operationalDateSchema } from '@/lib/validation/schemas';
 import { parseWhatsAppAttendanceText } from '@/lib/whatsapp-parser';
 import { apiSuccess, handleRouteError } from '@/lib/api-helpers';
 
+export const dynamic = 'force-dynamic';
+
 const whatsappParseSchema = z.object({
   operationalDate: operationalDateSchema,
   rawText: z.string().min(1, 'Please paste WhatsApp attendance text.').max(100000),

@@ -12,8 +12,10 @@ import { ensureRbacInitialized } from '@/lib/rbac/bootstrap';
 import { getEffectivePermissions } from '@/lib/rbac/engine';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { recordActivityLog } from '@/lib/audit';
-import { apiError, handleRouteError } from '@/lib/api-helpers';
+import { apiError, handleRouteError, NO_CACHE_API_HEADERS } from '@/lib/api-helpers';
 import type { UserSession } from '@/types/domain';
+
+export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
@@ -98,14 +100,17 @@ export async function POST(req: NextRequest) {
       req,
     });
 
-    const res = NextResponse.json({
-      ok: true,
-      data: {
-        user: sessionPayload,
-        permissions: effective.effectivePermissions,
+    const res = NextResponse.json(
+      {
+        ok: true,
+        data: {
+          user: sessionPayload,
+          permissions: effective.effectivePermissions,
+        },
       },
-    });
-    attachSessionCookie(res, token);
+      { headers: NO_CACHE_API_HEADERS }
+    );
+    attachSessionCookie(res, token, req);
     return res;
   } catch (err) {
     return handleRouteError(err, 'POST /api/auth/login');

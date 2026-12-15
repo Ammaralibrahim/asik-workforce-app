@@ -8,7 +8,9 @@ import { hashPasswordArgon2id, verifyPasswordArgon2id } from '@/lib/auth/passwor
 import { resolveAuthContext } from '@/lib/rbac/engine';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { recordActivityLog } from '@/lib/audit';
-import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
+import { apiError, apiSuccess, handleRouteError, NO_CACHE_API_HEADERS } from '@/lib/api-helpers';
+
+export const dynamic = 'force-dynamic';
 
 const changePasswordSchema = z.object({
   action: z.literal('change_password'),
@@ -105,11 +107,14 @@ export async function POST(req: NextRequest) {
         req,
       });
 
-      const res = NextResponse.json({
-        ok: true,
-        data: { updated: true, user: updatedSession },
-      });
-      attachSessionCookie(res, newToken);
+      const res = NextResponse.json(
+        {
+          ok: true,
+          data: { updated: true, user: updatedSession },
+        },
+        { headers: NO_CACHE_API_HEADERS }
+      );
+      attachSessionCookie(res, newToken, req);
       return res;
     }
 

@@ -10,6 +10,8 @@ import { renderDatasetToExcelBuffer } from '@/lib/reports/excel-generator';
 import { recordActivityLog } from '@/lib/audit';
 import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
 
+export const dynamic = 'force-dynamic';
+
 const generateReportSchema = z.object({
   reportType: z.enum([
     'daily_attendance',

@@ -5,7 +5,9 @@ import { requirePermission } from '@/lib/rbac/engine';
 import { buildReportDataset } from '@/lib/reports/report-builder';
 import { renderDatasetToPdfBuffer } from '@/lib/reports/arabic-pdf';
 import { renderDatasetToExcelBuffer } from '@/lib/reports/excel-generator';
-import { apiError, handleRouteError } from '@/lib/api-helpers';
+import { apiError, handleRouteError, NO_CACHE_API_HEADERS } from '@/lib/api-helpers';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET(
   req: NextRequest,
@@ -48,9 +50,9 @@ export async function GET(
     return new NextResponse(new Uint8Array(buffer), {
       status: 200,
       headers: {
+        ...NO_CACHE_API_HEADERS,
         'Content-Type': mimeType,
         'Content-Disposition': `attachment; filename="${filename}"`,
-        'Cache-Control': 'no-store',
       },
     });
   } catch (err) {

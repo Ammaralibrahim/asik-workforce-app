@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { shouldRetryQuery } from '@/lib/client-api';
 
 export function QueryProvider({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -12,7 +13,10 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
             staleTime: 30_000,
             gcTime: 10 * 60_000,
             refetchOnWindowFocus: false,
-            retry: 1,
+            retry: shouldRetryQuery,
+          },
+          mutations: {
+            retry: false,
           },
         },
       })

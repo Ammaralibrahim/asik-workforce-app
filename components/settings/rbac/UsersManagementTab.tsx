@@ -21,7 +21,7 @@ import {
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/stores/app-store';
 import { usePermissions } from '@/hooks/use-permissions';
-import { apiFetch } from '@/lib/client-api';
+import { apiFetch, throwApiError } from '@/lib/client-api';
 import {
   ALL_PERMISSION_KEYS,
   PERMISSION_BY_KEY,
@@ -161,7 +161,7 @@ export function UsersManagementTab() {
 
       const res = await apiFetch<UsersApiResponse>(`/api/rbac/users?${params.toString()}`);
       if (!res.ok || !res.data) {
-        throw new Error(res.error || 'Could not load user accounts.');
+        throwApiError(res, 'Could not load user accounts.');
       }
       return res.data;
     },
@@ -230,7 +230,7 @@ export function UsersManagementTab() {
       if (!inspectUser) return null;
       const res = await apiFetch<UserInspectResponse>(`/api/rbac/users/${inspectUser._id}`);
       if (!res.ok || !res.data) {
-        throw new Error(res.error || 'Could not load user permissions.');
+        throwApiError(res, 'Could not load user permissions.');
       }
       return res.data;
     },
@@ -485,15 +485,11 @@ export function UsersManagementTab() {
     });
   }, [inspectQuery.data, permSearch, effectiveFilter]);
 
-  if (usersQuery.isLoading) return <LoadingState rows={6} />;
-  if (usersQuery.isError) {
+  if (usersQuery.isLoading && !usersQuery.data) return <LoadingState rows={6} />;
+  if (usersQuery.isError && !usersQuery.data) {
     return (
       <ErrorState
-        message={
-          usersQuery.error instanceof Error
-            ? usersQuery.error.message
-            : 'Could not load users.'
-        }
+        error={usersQuery.error}
         onRetry={() => usersQuery.refetch()}
       />
     );
@@ -1238,15 +1234,11 @@ export function UsersManagementTab() {
         description={`${inspectUser?.email ?? ''} · Assigned Role: ${inspectUser?.roleName ?? ''}`}
         maxWidthClass="max-w-4xl"
       >
-        {inspectQuery.isLoading ? (
+        {inspectQuery.isLoading && !inspectQuery.data ? (
           <LoadingState rows={5} />
-        ) : inspectQuery.isError ? (
+        ) : inspectQuery.isError && !inspectQuery.data ? (
           <ErrorState
-            message={
-              inspectQuery.error instanceof Error
-                ? inspectQuery.error.message
-                : 'Failed to inspect permissions.'
-            }
+            error={inspectQuery.error}
             onRetry={() => inspectQuery.refetch()}
           />
         ) : inspectQuery.data ? (

@@ -188,6 +188,12 @@ export async function hasAnyPermission(
   return permissions.some((p) => resolved.effectiveSet.has(p));
 }
 
+const NO_CACHE_HEADERS = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, private',
+  Pragma: 'no-cache',
+  Vary: 'Cookie',
+};
+
 export async function resolveAuthContext(
   req: NextRequest
 ): Promise<
@@ -198,18 +204,38 @@ export async function resolveAuthContext(
     return {
       errorResponse: NextResponse.json(
         { ok: false, error: 'Cross-origin request rejected.', code: 'FORBIDDEN_ORIGIN' },
-        { status: 403 }
+        { status: 403, headers: NO_CACHE_HEADERS }
       ),
     };
   }
 
   const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
-  const session = token ? await verifySessionToken(token) : null;
+  let session: UserSession | null = null;
+  if (token) {
+    try {
+      session = await verifySessionToken(token);
+    } catch (err) {
+      if (err instanceof Error && err.name === 'SessionVerificationUnavailableError') {
+        return {
+          errorResponse: NextResponse.json(
+            {
+              ok: false,
+              error: 'Authentication verification service temporarily unavailable. Please retry.',
+              code: 'SERVICE_UNAVAILABLE',
+            },
+            { status: 503, headers: NO_CACHE_HEADERS }
+          ),
+        };
+      }
+      throw err;
+    }
+  }
+
   if (!session) {
     return {
       errorResponse: NextResponse.json(
         { ok: false, error: 'Authentication required. Please sign in.', code: 'UNAUTHORIZED' },
-        { status: 401 }
+        { status: 401, headers: NO_CACHE_HEADERS }
       ),
     };
   }
@@ -227,7 +253,7 @@ export async function resolveAuthContext(
     return {
       errorResponse: NextResponse.json(
         { ok: false, error: 'Session is no longer valid.', code: 'SESSION_INVALID' },
-        { status: 401 }
+        { status: 401, headers: NO_CACHE_HEADERS }
       ),
     };
   }
@@ -245,7 +271,7 @@ export async function resolveAuthContext(
               : 'Your account is inactive. Contact an administrator.',
           code: status === 'suspended' ? 'ACCOUNT_SUSPENDED' : 'ACCOUNT_INACTIVE',
         },
-        { status: 403 }
+        { status: 403, headers: NO_CACHE_HEADERS }
       ),
     };
   }
@@ -262,7 +288,7 @@ export async function resolveAuthContext(
           error: 'Your session expired due to a security or credential update. Please sign in again.',
           code: 'SESSION_REVOKED',
         },
-        { status: 401 }
+        { status: 401, headers: NO_CACHE_HEADERS }
       ),
     };
   }
@@ -272,7 +298,7 @@ export async function resolveAuthContext(
     return {
       errorResponse: NextResponse.json(
         { ok: false, error: 'User role configuration not found.', code: 'ROLE_MISSING' },
-        { status: 403 }
+        { status: 403, headers: NO_CACHE_HEADERS }
       ),
     };
   }
@@ -344,7 +370,7 @@ export async function requirePermission(
           error: `Access denied. Missing required permission (${requiredList.join(' or ')}).`,
           code: 'FORBIDDEN',
         },
-        { status: 403 }
+        { status: 403, headers: NO_CACHE_HEADERS }
       ),
     };
   }

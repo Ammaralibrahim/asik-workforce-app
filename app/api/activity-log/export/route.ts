@@ -4,7 +4,9 @@ import { ActivityLogModel } from '@/lib/db/models/ActivityLog';
 import { buildAuditFilter } from '@/app/api/activity-log/route';
 import { requirePermission } from '@/lib/rbac/engine';
 import { recordActivityLog } from '@/lib/audit';
-import { handleRouteError } from '@/lib/api-helpers';
+import { handleRouteError, NO_CACHE_API_HEADERS } from '@/lib/api-helpers';
+
+export const dynamic = 'force-dynamic';
 
 function csvEscape(value: unknown): string {
   const str = value === null || value === undefined ? '' : String(value);
@@ -52,10 +54,10 @@ export async function GET(req: NextRequest) {
       return new NextResponse(payload, {
         status: 200,
         headers: {
+          ...NO_CACHE_API_HEADERS,
           'Content-Type': 'application/json; charset=utf-8',
           'Content-Disposition': `attachment; filename="ASIK-Audit-Log-${stamp}.json"`,
           'X-Content-Type-Options': 'nosniff',
-          'Cache-Control': 'no-store',
         },
       });
     }
@@ -99,10 +101,10 @@ export async function GET(req: NextRequest) {
     return new NextResponse(csvContent, {
       status: 200,
       headers: {
+        ...NO_CACHE_API_HEADERS,
         'Content-Type': 'text/csv; charset=utf-8',
         'Content-Disposition': `attachment; filename="ASIK-Audit-Log-${stamp}.csv"`,
         'X-Content-Type-Options': 'nosniff',
-        'Cache-Control': 'no-store',
       },
     });
   } catch (err) {

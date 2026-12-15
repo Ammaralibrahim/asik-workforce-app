@@ -26,7 +26,7 @@ import {
   ClipboardPaste,
 } from 'lucide-react';
 import { useAppStore } from '@/stores/app-store';
-import { apiFetch } from '@/lib/client-api';
+import { apiFetch, throwApiError } from '@/lib/client-api';
 import { cn } from '@/lib/utils';
 import { PageHeader, StatCard } from '@/components/ui/PagePrimitives';
 import {
@@ -260,7 +260,7 @@ export function DistributionView() {
         `/api/distribution?date=${encodeURIComponent(operationalDate)}`
       );
       if (!res.ok || !res.data) {
-        throw new Error(res.error || 'Could not load distribution workspace.');
+        throwApiError(res, 'Could not load distribution workspace.');
       }
       return res.data;
     },
@@ -514,15 +514,11 @@ export function DistributionView() {
         }
       />
 
-      {distQuery.isLoading ? (
+      {distQuery.isLoading && !data ? (
         <LoadingState rows={6} />
-      ) : distQuery.isError ? (
+      ) : distQuery.isError && !data ? (
         <ErrorState
-          message={
-            distQuery.error instanceof Error
-              ? distQuery.error.message
-              : 'Could not load distribution workspace.'
-          }
+          error={distQuery.error}
           onRetry={() => distQuery.refetch()}
         />
       ) : data ? (

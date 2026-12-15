@@ -3,7 +3,12 @@
 import React, { useMemo, useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { Download, Eye, RotateCcw, ShieldCheck } from 'lucide-react';
-import { apiFetch } from '@/lib/client-api';
+import {
+  apiFetch,
+  downloadAuthenticatedFile,
+  throwApiError,
+} from '@/lib/client-api';
+import { useAppStore } from '@/stores/app-store';
 import { usePermissions } from '@/hooks/use-permissions';
 import { formatDamascusTimestamp } from '@/lib/timezone';
 import { PageHeader } from '@/components/ui/PagePrimitives';
@@ -49,6 +54,7 @@ interface ActivityResponse {
 }
 
 export function ActivityLogView() {
+  const notify = useAppStore((s) => s.notify);
   const { can } = usePermissions();
   const canView = can('audit.logs.view');
   const canExport = can('audit.logs.export');
@@ -99,7 +105,7 @@ export function ActivityLogView() {
       const params = buildParams();
       const res = await apiFetch<ActivityResponse>(`/api/activity-log?${params.toString()}`);
       if (!res.ok || !res.data) {
-        throw new Error(res.error || 'Could not load activity log.');
+        throwApiError(res, 'Could not load activity log.');
       }
       return res.data;
     },
@@ -218,20 +224,48 @@ export function ActivityLogView() {
         actions={
           canExport ? (
             <div className="flex items-center gap-2">
-              <a
-                href={csvUrl}
+              <button
+                type="button"
+                onClick={async () => {
+                  const dl = await downloadAuthenticatedFile({
+                    url: csvUrl,
+                    fallbackFileName: 'ASIK-Audit-Log.csv',
+                    acceptMime: 'text/csv',
+                  });
+                  if (!dl.ok) {
+                    notify({
+                      type: 'error',
+                      title: 'CSV export failed',
+                      message: dl.error,
+                    });
+                  }
+                }}
                 className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
               >
                 <Download className="h-3.5 w-3.5" />
                 Export CSV
-              </a>
-              <a
-                href={jsonUrl}
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const dl = await downloadAuthenticatedFile({
+                    url: jsonUrl,
+                    fallbackFileName: 'ASIK-Audit-Log.json',
+                    acceptMime: 'application/json',
+                  });
+                  if (!dl.ok) {
+                    notify({
+                      type: 'error',
+                      title: 'JSON export failed',
+                      message: dl.error,
+                    });
+                  }
+                }}
                 className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
               >
                 <Download className="h-3.5 w-3.5" />
                 Export JSON
-              </a>
+              </button>
             </div>
           ) : null
         }
@@ -356,15 +390,11 @@ export function ActivityLogView() {
         </button>
       </FilterBar>
 
-      {logsQuery.isLoading ? (
+      {logsQuery.isLoading && !logsQuery.data ? (
         <LoadingState rows={6} />
-      ) : logsQuery.isError ? (
+      ) : logsQuery.isError && !logsQuery.data ? (
         <ErrorState
-          message={
-            logsQuery.error instanceof Error
-              ? logsQuery.error.message
-              : 'Could not load activity log.'
-          }
+          error={logsQuery.error}
           onRetry={() => logsQuery.refetch()}
         />
       ) : logs.length === 0 ? (

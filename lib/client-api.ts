@@ -3,12 +3,204 @@
 import { enqueueSyncMutation } from '@/lib/offline/indexeddb';
 import { useAppStore } from '@/stores/app-store';
 
+export class ApiError extends Error {
+  public readonly status: number;
+  public readonly code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+  }
+
+  get isUnauthorized(): boolean {
+    return this.status === 401;
+  }
+
+  get isForbidden(): boolean {
+    return this.status === 403;
+  }
+
+  get isNotFound(): boolean {
+    return this.status === 404;
+  }
+
+  get isConflict(): boolean {
+    return this.status === 409;
+  }
+
+  get isValidationError(): boolean {
+    return this.status === 400 || this.status === 422;
+  }
+
+  get isRateLimited(): boolean {
+    return this.status === 429;
+  }
+
+  get isServerError(): boolean {
+    return this.status >= 500;
+  }
+
+  get isNetworkError(): boolean {
+    return this.status === 0;
+  }
+
+  get isTimeout(): boolean {
+    return this.code === 'REQUEST_TIMEOUT';
+  }
+
+  isRetryable(): boolean {
+    return (
+      this.status === 0 ||
+      this.status === 408 ||
+      this.status === 429 ||
+      this.status >= 500
+    );
+  }
+}
+
 export interface ApiCallResult<T> {
   ok: boolean;
+  status: number;
   data?: T;
   error?: string;
   code?: string;
   queuedOffline?: boolean;
+}
+
+export function throwApiError(
+  res: { status?: number; error?: string; code?: string },
+  fallbackMessage: string
+): never {
+  throw new ApiError(
+    res.error || fallbackMessage,
+    typeof res.status === 'number' ? res.status : 500,
+    res.code
+  );
+}
+
+export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
+  if (failureCount >= 1) return false;
+  if (error instanceof ApiError) {
+    return error.isRetryable();
+  }
+  return true;
+}
+
+export function classifyErrorPresentation(
+  error: unknown,
+  fallbackTitle: string,
+  fallbackMessage: string
+): {
+  title: string;
+  message: string;
+  variant: 'auth' | 'forbidden' | 'network' | 'default';
+} {
+  if (error instanceof ApiError) {
+    if (error.isUnauthorized) {
+      return {
+        title: 'Session verification required',
+        message:
+          error.message ||
+          'Your session has expired or could not be verified. Please sign in again.',
+        variant: 'auth',
+      };
+    }
+    if (error.isForbidden) {
+      return {
+        title: 'Access denied',
+        message:
+          error.message ||
+          'Your account lacks permission to view these records.',
+        variant: 'forbidden',
+      };
+    }
+    if (error.isNotFound) {
+      return {
+        title: 'Record not found',
+        message: error.message || 'The requested resource could not be found.',
+        variant: 'default',
+      };
+    }
+    if (error.isRateLimited) {
+      return {
+        title: 'Too many requests',
+        message: error.message || 'Please wait a moment before retrying.',
+        variant: 'default',
+      };
+    }
+    if (error.isServerError) {
+      return {
+        title: 'Server temporarily unavailable',
+        message:
+          error.message ||
+          'The server encountered an error while loading records. Please retry.',
+        variant: 'default',
+      };
+    }
+    if (error.isNetworkError) {
+      return {
+        title: error.isTimeout ? 'Request timed out' : 'Connection error',
+        message:
+          error.message ||
+          'Unable to reach the server. Check your network connection and retry.',
+        variant: 'network',
+      };
+    }
+  }
+
+  return {
+    title: fallbackTitle,
+    message:
+      error instanceof Error && error.message
+        ? error.message
+        : fallbackMessage,
+    variant: 'default',
+  };
+}
+
+type AuthUnauthorizedListener = (detail: {
+  url: string;
+  status: number;
+  code?: string;
+}) => void;
+
+const unauthorizedListeners = new Set<AuthUnauthorizedListener>();
+
+export function subscribeAuthUnauthorized(
+  listener: AuthUnauthorizedListener
+): () => void {
+  unauthorizedListeners.add(listener);
+  return () => {
+    unauthorizedListeners.delete(listener);
+  };
+}
+
+function isAuthLifecycleUrl(url: string): boolean {
+  return (
+    url.startsWith('/api/auth/login') ||
+    url.startsWith('/api/auth/setup') ||
+    url.startsWith('/api/auth/logout') ||
+    url.startsWith('/api/auth/session')
+  );
+}
+
+export function emitAuthUnauthorized(detail: {
+  url: string;
+  status: number;
+  code?: string;
+}): void {
+  if (detail.status !== 401 || isAuthLifecycleUrl(detail.url)) {
+    return;
+  }
+  for (const listener of unauthorizedListeners) {
+    try {
+      listener(detail);
+    } catch {
+      // Ignore individual subscriber errors
+    }
+  }
 }
 
 export async function apiFetch<T>(
@@ -17,8 +209,14 @@ export async function apiFetch<T>(
 ): Promise<ApiCallResult<T>> {
   const { timeoutMs = 15000, signal: externalSignal, ...fetchOptions } = options;
   const controller = new AbortController();
+  let timedOut = false;
   const timer =
-    timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    timeoutMs > 0
+      ? setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, timeoutMs)
+      : null;
 
   const onExternalAbort = () => controller.abort();
   if (externalSignal) {
@@ -29,6 +227,8 @@ export async function apiFetch<T>(
   try {
     const res = await fetch(url, {
       ...fetchOptions,
+      credentials: fetchOptions.credentials ?? 'include',
+      cache: fetchOptions.cache ?? 'no-store',
       signal: controller.signal,
       headers: {
         'X-Requested-With': 'ASIK-Client',
@@ -39,15 +239,62 @@ export async function apiFetch<T>(
       },
     });
 
-    const json = await res.json().catch(() => ({}));
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    if (contentType.includes('text/html') || contentType.includes('application/xhtml+xml')) {
+      const htmlText = await res.text().catch(() => '');
+      const isCookieGate =
+        htmlText.includes('Action required to load your app') ||
+        htmlText.includes('security cookie');
+      const status = res.status === 401 || isCookieGate ? 401 : res.status || 502;
+      const error = isCookieGate
+        ? 'Browser cookie verification intercepted the request. Please reload or sign in again.'
+        : `Unexpected HTML response received (HTTP ${res.status}).`;
+      const code = isCookieGate ? 'COOKIE_INTERSTITIAL' : 'UNEXPECTED_HTML_RESPONSE';
+      if (status === 401) {
+        emitAuthUnauthorized({ url, status, code });
+      }
+      return { ok: false, status, error, code };
+    }
+
+    const json = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      data?: T;
+      error?: string;
+      code?: string;
+    };
+
     if (!res.ok || json.ok === false) {
+      const status = res.status || 500;
+      if (status === 401) {
+        emitAuthUnauthorized({ url, status, code: json.code });
+      }
       return {
         ok: false,
-        error: json.error || `Request failed (${res.status})`,
+        status,
+        error: json.error || `Request failed (HTTP ${status})`,
         code: json.code,
       };
     }
-    return { ok: true, data: json.data as T };
+
+    return { ok: true, status: res.status, data: json.data as T };
+  } catch (err) {
+    if (timedOut) {
+      throw new ApiError(
+        'Server request timed out. Please check your connection and retry.',
+        0,
+        'REQUEST_TIMEOUT'
+      );
+    }
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw err;
+    }
+    throw new ApiError(
+      err instanceof Error && err.message
+        ? `Network error: ${err.message}`
+        : 'Network connection unavailable.',
+      0,
+      'NETWORK_ERROR'
+    );
   } finally {
     if (timer) clearTimeout(timer);
     if (externalSignal) {
@@ -58,7 +305,7 @@ export async function apiFetch<T>(
 
 /**
  * Executes a state-changing request with explicit save-status tracking and
- * IndexedDB queuing when the network drops unexpectedly.
+ * IndexedDB queuing only when the network genuinely drops (never for 4xx/auth errors).
  */
 export async function resilientMutate<T>(params: {
   endpoint: string;
@@ -89,7 +336,7 @@ export async function resilientMutate<T>(params: {
       store.setSyncStatus('save_failed');
     }
     return result;
-  } catch {
+  } catch (err) {
     if (params.allowOfflineQueue) {
       await enqueueSyncMutation({
         id: `mut-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -106,6 +353,8 @@ export async function resilientMutate<T>(params: {
       store.setSyncStatus('sync_pending');
       return {
         ok: false,
+        status: 0,
+        code: 'QUEUED_OFFLINE',
         queuedOffline: true,
         error: 'Connection unavailable. Change saved to offline queue and will sync when online.',
       };
@@ -114,7 +363,12 @@ export async function resilientMutate<T>(params: {
     store.setSyncStatus('save_failed');
     return {
       ok: false,
-      error: 'Network connection lost. Unsaved input has been preserved.',
+      status: 0,
+      code: err instanceof ApiError ? err.code : 'NETWORK_ERROR',
+      error:
+        err instanceof Error && err.message
+          ? err.message
+          : 'Network connection lost. Unsaved input has been preserved.',
     };
   }
 }
@@ -122,6 +376,105 @@ export async function resilientMutate<T>(params: {
 const XLSX_MIME =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const PDF_MIME = 'application/pdf';
+
+function triggerBlobDownload(blob: Blob, fileName: string): void {
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = objectUrl;
+  anchor.download = fileName;
+  anchor.rel = 'noopener';
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
+}
+
+function parseFilenameFromHeader(cd: string | null, fallbackFileName: string): string {
+  if (!cd) return fallbackFileName;
+  const utf8Match = cd.match(/filename\*=UTF-8''([^;]+)/i);
+  const asciiMatch = cd.match(/filename="([^"]+)"/i);
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1]);
+    } catch {
+      return fallbackFileName;
+    }
+  }
+  if (asciiMatch?.[1]) {
+    return asciiMatch[1];
+  }
+  return fallbackFileName;
+}
+
+/**
+ * Fetches an authenticated file export (XLSX, CSV, JSON, PDF) via credentials: 'include' fetch()
+ * so session cookies, CSRF headers, and error responses are properly handled.
+ */
+export async function downloadAuthenticatedFile(params: {
+  url: string;
+  fallbackFileName: string;
+  acceptMime?: string;
+}): Promise<{ ok: true; fileName: string; byteLength: number } | { ok: false; error: string }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30_000);
+
+  try {
+    const res = await fetch(params.url, {
+      method: 'GET',
+      credentials: 'include',
+      cache: 'no-store',
+      signal: controller.signal,
+      headers: {
+        'X-Requested-With': 'ASIK-Client',
+        ...(params.acceptMime ? { Accept: params.acceptMime } : {}),
+      },
+    });
+
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+
+    if (!res.ok) {
+      if (res.status === 401) {
+        emitAuthUnauthorized({ url: params.url, status: 401, code: 'UNAUTHORIZED' });
+      }
+      if (contentType.includes('application/json')) {
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        return {
+          ok: false,
+          error: json.error || `Export failed (HTTP ${res.status}).`,
+        };
+      }
+      return { ok: false, error: `Export failed (HTTP ${res.status}).` };
+    }
+
+    if (contentType.includes('text/html') || contentType.includes('application/xhtml+xml')) {
+      return {
+        ok: false,
+        error:
+          'Server returned an HTML page instead of the requested export file. Please refresh or sign in again.',
+      };
+    }
+
+    const blob = await res.blob();
+    const fileName = parseFilenameFromHeader(
+      res.headers.get('content-disposition'),
+      params.fallbackFileName
+    );
+    triggerBlobDownload(blob, fileName);
+    return { ok: true, fileName, byteLength: blob.size };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error && err.name === 'AbortError'
+          ? 'Export timed out. Please retry.'
+          : err instanceof Error
+            ? err.message
+            : 'Network error while downloading file.',
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /**
  * Fetches a generated report binary over authenticated fetch() (never raw <a href> navigation),
@@ -152,6 +505,9 @@ export async function downloadReportFile(params: {
     const contentType = (res.headers.get('content-type') || '').toLowerCase();
 
     if (!res.ok) {
+      if (res.status === 401) {
+        emitAuthUnauthorized({ url: params.url, status: 401, code: 'UNAUTHORIZED' });
+      }
       if (contentType.includes('application/json')) {
         const json = await res.json().catch(() => ({}));
         return {
@@ -219,7 +575,6 @@ export async function downloadReportFile(params: {
       };
     }
 
-    // Check magic bytes & reject accidental HTML/JSON payloads even with wrong Content-Type
     const headText = new TextDecoder().decode(bytes.slice(0, 64)).trimStart();
     if (
       headText.startsWith('<!DOCTYPE') ||
@@ -234,7 +589,6 @@ export async function downloadReportFile(params: {
     }
 
     if (params.format === 'xlsx') {
-      // XLSX is an Open XML ZIP package starting with 'PK' (0x50, 0x4B)
       if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
         return {
           ok: false,
@@ -243,7 +597,6 @@ export async function downloadReportFile(params: {
         };
       }
     } else {
-      // PDF starts with '%PDF'
       if (
         bytes[0] !== 0x25 ||
         bytes[1] !== 0x50 ||
@@ -257,31 +610,12 @@ export async function downloadReportFile(params: {
       }
     }
 
-    // Parse filename from Content-Disposition if available
-    const cd = res.headers.get('content-disposition') || '';
-    let fileName = params.fallbackFileName;
-    const utf8Match = cd.match(/filename\*=UTF-8''([^;]+)/i);
-    const asciiMatch = cd.match(/filename="([^"]+)"/i);
-    if (utf8Match?.[1]) {
-      try {
-        fileName = decodeURIComponent(utf8Match[1]);
-      } catch {
-        fileName = params.fallbackFileName;
-      }
-    } else if (asciiMatch?.[1]) {
-      fileName = asciiMatch[1];
-    }
-
+    const fileName = parseFilenameFromHeader(
+      res.headers.get('content-disposition'),
+      params.fallbackFileName
+    );
     const blob = new Blob([bytes], { type: expectedMime });
-    const objectUrl = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = objectUrl;
-    anchor.download = fileName;
-    anchor.rel = 'noopener';
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
+    triggerBlobDownload(blob, fileName);
 
     return { ok: true, fileName, byteLength: bytes.byteLength };
   } catch (err) {

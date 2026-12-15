@@ -10,8 +10,10 @@ import { buildMachineryHistoryReportDataset } from '@/lib/reports/machinery-hist
 import { renderDatasetToExcelBuffer } from '@/lib/reports/excel-generator';
 import { renderDatasetToPdfBuffer } from '@/lib/reports/arabic-pdf';
 import { recordActivityLog } from '@/lib/audit';
-import { apiError, handleRouteError } from '@/lib/api-helpers';
+import { apiError, handleRouteError, NO_CACHE_API_HEADERS } from '@/lib/api-helpers';
 import type { MachineryDTO, MachineryDailyRecordDTO } from '@/types/domain';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET(
   req: NextRequest,
@@ -182,11 +184,11 @@ export async function GET(
     return new NextResponse(new Uint8Array(buffer), {
       status: 200,
       headers: {
+        ...NO_CACHE_API_HEADERS,
         'Content-Type': contentType,
         'Content-Disposition': `attachment; filename="${asciiFileName}"; filename*=UTF-8''${encodeURIComponent(utf8FileName)}`,
         'Content-Length': String(buffer.byteLength),
         'X-Content-Type-Options': 'nosniff',
-        'Cache-Control': 'no-store, no-cache, must-revalidate',
       },
     });
   } catch (err) {

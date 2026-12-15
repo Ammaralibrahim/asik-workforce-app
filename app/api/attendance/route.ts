@@ -9,6 +9,8 @@ import { getDamascusToday, isValidDateString } from '@/lib/timezone';
 import { recordActivityLog } from '@/lib/audit';
 import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: NextRequest) {
   try {
     const resolved = await requirePermission(req, [

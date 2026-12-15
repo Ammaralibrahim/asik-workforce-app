@@ -19,6 +19,8 @@ import {
 import { recordActivityLog } from '@/lib/audit';
 import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
 
+export const dynamic = 'force-dynamic';
+
 const LEADING_INDEX_RE = /^[\s*\-•·–—✅☑️✔❌🔴🟢🟡]*(\d+[\s).:\-/]+)?/;
 const NOISE_LINE_RE =
   /^(الاسماء|الأسماء|قائمة العمال|العمال|الموقع|التاريخ|morning|t2|workers|list|name|group|supervisor|engineer)$/i;

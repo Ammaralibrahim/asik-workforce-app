@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '@/stores/app-store';
 import { usePermissions } from '@/hooks/use-permissions';
-import { apiFetch } from '@/lib/client-api';
+import { apiFetch, throwApiError } from '@/lib/client-api';
 import { ALL_PERMISSION_KEYS } from '@/lib/rbac/catalog';
 import { formatDateTimeDamascus } from '@/lib/timezone';
 import { ConfirmationDialog, FormDialog } from '@/components/ui/Dialogs';
@@ -45,7 +45,7 @@ export function RolesManagementTab() {
     queryFn: async () => {
       const res = await apiFetch<{ roles: ExtendedRoleDTO[] }>('/api/rbac/roles');
       if (!res.ok || !res.data) {
-        throw new Error(res.error || 'Could not load roles.');
+        throwApiError(res, 'Could not load roles.');
       }
       return res.data.roles;
     },
@@ -215,15 +215,11 @@ export function RolesManagementTab() {
     }
   };
 
-  if (rolesQuery.isLoading) return <LoadingState rows={6} />;
-  if (rolesQuery.isError) {
+  if (rolesQuery.isLoading && !rolesQuery.data) return <LoadingState rows={6} />;
+  if (rolesQuery.isError && !rolesQuery.data) {
     return (
       <ErrorState
-        message={
-          rolesQuery.error instanceof Error
-            ? rolesQuery.error.message
-            : 'Failed to load roles.'
-        }
+        error={rolesQuery.error}
         onRetry={() => rolesQuery.refetch()}
       />
     );

@@ -2,12 +2,24 @@ import { NextResponse } from 'next/server';
 import { ZodError } from 'zod';
 import { DatabaseConfigurationError } from '@/lib/db/mongoose';
 
+export const NO_CACHE_API_HEADERS: Record<string, string> = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, private',
+  Pragma: 'no-cache',
+  Vary: 'Cookie',
+};
+
 export function apiSuccess<T>(data: T, status = 200): NextResponse {
-  return NextResponse.json({ ok: true, data }, { status });
+  return NextResponse.json(
+    { ok: true, data },
+    { status, headers: NO_CACHE_API_HEADERS }
+  );
 }
 
 export function apiError(message: string, status = 400, code?: string): NextResponse {
-  return NextResponse.json({ ok: false, error: message, code }, { status });
+  return NextResponse.json(
+    { ok: false, error: message, code },
+    { status, headers: NO_CACHE_API_HEADERS }
+  );
 }
 
 export function handleRouteError(err: unknown, contextLabel: string): NextResponse {
