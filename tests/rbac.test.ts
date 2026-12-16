@@ -14,8 +14,7 @@ import {
   validateRoleUpdatePolicy,
   validateUserGovernancePolicy,
 } from '@/lib/rbac/policy';
-import { sanitizeForAudit } from '@/lib/audit';
-import { buildAuditFilter } from '@/app/api/activity-log/route';
+import { buildAuditFilter, sanitizeForAudit } from '@/lib/audit';
 import {
   rbacBatchOverridesSchema,
   rbacCreateRoleSchema,

@@ -246,13 +246,16 @@ export function DistributionView() {
 
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    const urlDate = params.get('date');
-    const urlSearch = params.get('search');
-    if (urlDate && isValidDateString(urlDate)) {
-      setOperationalDate(urlDate);
-    }
-    if (urlSearch) setSearch(urlSearch);
+    const t = setTimeout(() => {
+      const params = new URLSearchParams(window.location.search);
+      const urlDate = params.get('date');
+      const urlSearch = params.get('search');
+      if (urlDate && isValidDateString(urlDate)) {
+        setOperationalDate(urlDate);
+      }
+      if (urlSearch) setSearch(urlSearch);
+    }, 0);
+    return () => clearTimeout(t);
   }, [setOperationalDate]);
 
   // Simplified Create Group Modal (only responsiblePerson required; Edit also supports optional name)

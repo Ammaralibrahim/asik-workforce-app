@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/db/mongoose';
 import { ActivityLogModel } from '@/lib/db/models/ActivityLog';
-import { buildAuditFilter } from '@/app/api/activity-log/route';
 import { requirePermission } from '@/lib/rbac/engine';
-import { recordActivityLog } from '@/lib/audit';
+import { buildAuditFilter, recordActivityLog } from '@/lib/audit';
 import { handleRouteError, NO_CACHE_API_HEADERS } from '@/lib/api-helpers';
 
 export const dynamic = 'force-dynamic';

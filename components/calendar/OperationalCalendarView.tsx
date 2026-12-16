@@ -103,11 +103,16 @@ export function OperationalCalendarView() {
   const [drawerOpen, setDrawerOpen] = useState<boolean>(true);
   const [filterPopoverOpen, setFilterPopoverOpen] = useState(false);
 
-  // Agenda cursor pagination state
-  const [agendaCursor, setAgendaCursor] = useState<string | null>(null);
-  const [agendaPages, setAgendaPages] = useState<CalendarAgendaDayDTO[]>([]);
-  const [agendaNextCursor, setAgendaNextCursor] = useState<string | null>(null);
-  const [agendaTotal, setAgendaTotal] = useState<number>(0);
+  // Agenda cursor pagination state (scoped cleanly by range + filter key)
+  const [agendaBatch, setAgendaBatch] = useState<{
+    scopeKey: string;
+    cursor: string | null;
+    prevItems: CalendarAgendaDayDTO[];
+  }>({
+    scopeKey: '',
+    cursor: null,
+    prevItems: [],
+  });
 
   const filterPopoverRef = useRef<HTMLDivElement | null>(null);
   const copy = CALENDAR_COPY[locale];
@@ -115,25 +120,28 @@ export function OperationalCalendarView() {
   // Hydrate initial date / view cleanly from URL query params without useSearchParams suspense pitfalls
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    const urlDate = params.get('date');
-    const urlView = params.get('view');
-    const urlLang = params.get('lang');
-    if (urlDate && isValidDateString(urlDate)) {
-      setSelectedDate(urlDate);
-      setAnchorDate(urlDate);
-    }
-    if (
-      urlView === 'month' ||
-      urlView === 'week' ||
-      urlView === 'day' ||
-      urlView === 'agenda'
-    ) {
-      setView(urlView);
-    }
-    if (urlLang === 'ar' || urlLang === 'en') {
-      setLocale(urlLang);
-    }
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams(window.location.search);
+      const urlDate = params.get('date');
+      const urlView = params.get('view');
+      const urlLang = params.get('lang');
+      if (urlDate && isValidDateString(urlDate)) {
+        setSelectedDate(urlDate);
+        setAnchorDate(urlDate);
+      }
+      if (
+        urlView === 'month' ||
+        urlView === 'week' ||
+        urlView === 'day' ||
+        urlView === 'agenda'
+      ) {
+        setView(urlView);
+      }
+      if (urlLang === 'ar' || urlLang === 'en') {
+        setLocale(urlLang);
+      }
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -168,13 +176,9 @@ export function OperationalCalendarView() {
   }, [view, weekBounds, selectedDate, monthBounds, todayStr]);
 
   const categoriesParam = useMemo(() => categories.join(','), [categories]);
-
-  // Reset agenda pagination when range or filters change
-  useEffect(() => {
-    setAgendaCursor(null);
-    setAgendaPages([]);
-    setAgendaNextCursor(null);
-  }, [activeRange.startDate, activeRange.endDate, categoriesParam, incompleteOnly, reviewOnly]);
+  const agendaScopeKey = `${activeRange.startDate}|${activeRange.endDate}|${categoriesParam}|${incompleteOnly}|${reviewOnly}`;
+  const agendaCursor =
+    agendaBatch.scopeKey === agendaScopeKey ? agendaBatch.cursor : null;
 
   const rangeQuery = useQuery({
     queryKey: [
@@ -256,19 +260,17 @@ export function OperationalCalendarView() {
     },
   });
 
-  useEffect(() => {
-    if (!agendaQuery.data) return;
-    setAgendaTotal(agendaQuery.data.totalMatchingDays);
-    setAgendaNextCursor(agendaQuery.data.nextCursor);
-    setAgendaPages((prev) => {
-      if (!agendaCursor) {
-        return agendaQuery.data.items;
-      }
-      const existingDates = new Set(prev.map((d) => d.date));
-      const appended = agendaQuery.data.items.filter((d) => !existingDates.has(d.date));
-      return [...prev, ...appended];
-    });
-  }, [agendaQuery.data, agendaCursor]);
+  const agendaPages = useMemo(() => {
+    const prior =
+      agendaBatch.scopeKey === agendaScopeKey ? agendaBatch.prevItems : [];
+    const current = agendaQuery.data?.items ?? [];
+    if (prior.length === 0) return current;
+    const seen = new Set(prior.map((d) => d.date));
+    return [...prior, ...current.filter((d) => !seen.has(d.date))];
+  }, [agendaBatch, agendaScopeKey, agendaQuery.data?.items]);
+
+  const agendaNextCursor = agendaQuery.data?.nextCursor ?? null;
+  const agendaTotal = agendaQuery.data?.totalMatchingDays ?? agendaPages.length;
 
   const navigatePeriod = useCallback(
     (direction: -1 | 1) => {
@@ -1423,7 +1425,13 @@ export function OperationalCalendarView() {
                     <button
                       type="button"
                       disabled={agendaQuery.isFetching}
-                      onClick={() => setAgendaCursor(agendaNextCursor)}
+                      onClick={() =>
+                        setAgendaBatch({
+                          scopeKey: agendaScopeKey,
+                          cursor: agendaNextCursor,
+                          prevItems: agendaPages,
+                        })
+                      }
                       className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-4 py-2 text-xs font-medium text-zinc-200 hover:border-white/[0.16] disabled:opacity-50"
                     >
                       {agendaQuery.isFetching ? (

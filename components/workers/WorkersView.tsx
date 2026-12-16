@@ -97,9 +97,12 @@ export function WorkersView() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    const urlSearch = params.get('search');
-    if (urlSearch) setSearch(urlSearch);
+    const t = setTimeout(() => {
+      const params = new URLSearchParams(window.location.search);
+      const urlSearch = params.get('search');
+      if (urlSearch) setSearch(urlSearch);
+    }, 0);
+    return () => clearTimeout(t);
   }, []);
 
   // Create (Name only) / Edit (Full) modal

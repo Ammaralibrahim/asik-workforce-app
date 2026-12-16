@@ -102,15 +102,13 @@ export function GlobalSearchDialog() {
     'machinery.timesheets.view',
   ]);
 
-  // Load recent searches on open
-  useEffect(() => {
-    if (!open) return;
+  const openDialog = useCallback(() => {
     setRecentSearches(readRecentSearches(user?.userId));
-    const focusTimer = setTimeout(() => {
+    setOpen(true);
+    setTimeout(() => {
       inputRef.current?.focus();
     }, 10);
-    return () => clearTimeout(focusTimer);
-  }, [open, user?.userId]);
+  }, [user?.userId]);
 
   // Global Ctrl+K / Cmd+K shortcut
   useEffect(() => {
@@ -118,7 +116,11 @@ export function GlobalSearchDialog() {
     const handler = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setOpen((prev) => !prev);
+        if (open) {
+          setOpen(false);
+        } else {
+          openDialog();
+        }
       } else if (e.key === 'Escape' && open) {
         e.preventDefault();
         setOpen(false);
@@ -126,7 +128,7 @@ export function GlobalSearchDialog() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [canSearchAny, open]);
+  }, [canSearchAny, open, openDialog]);
 
   // Debounce input at 220ms
   useEffect(() => {
@@ -175,9 +177,30 @@ export function GlobalSearchDialog() {
     return list;
   }, [searchQuery.data, category]);
 
-  useEffect(() => {
-    setActiveIndex(0);
-  }, [debouncedQuery, category, flattenedItems.length]);
+  const itemIndexMap = useMemo(() => {
+    const map = new Map<string, number>();
+    if (!searchQuery.data) return map;
+    let idx = 0;
+    const order: GlobalSearchCategory[] = [
+      'workers',
+      'machinery',
+      'attendance',
+      'distribution',
+      'machinery_records',
+    ];
+    for (const cat of order) {
+      if (category !== 'all' && category !== cat) continue;
+      const items = searchQuery.data.groups[cat] || [];
+      for (const item of items) {
+        map.set(`${cat}:${item.id}`, idx);
+        idx += 1;
+      }
+    }
+    return map;
+  }, [searchQuery.data, category]);
+
+  const safeActiveIndex =
+    flattenedItems.length > 0 ? Math.min(activeIndex, flattenedItems.length - 1) : 0;
 
   const handleSelectItem = useCallback(
     (item: GlobalSearchResultItemDTO) => {
@@ -197,12 +220,12 @@ export function GlobalSearchDialog() {
     if (flattenedItems.length === 0) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setActiveIndex((prev) => (prev + 1) % flattenedItems.length);
+      setActiveIndex((safeActiveIndex + 1) % flattenedItems.length);
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setActiveIndex((prev) => (prev - 1 + flattenedItems.length) % flattenedItems.length);
+      setActiveIndex((safeActiveIndex - 1 + flattenedItems.length) % flattenedItems.length);
     } else if (e.key === 'Enter') {
-      const selected = flattenedItems[activeIndex];
+      const selected = flattenedItems[safeActiveIndex];
       if (selected) {
         e.preventDefault();
         handleSelectItem(selected);
@@ -212,11 +235,11 @@ export function GlobalSearchDialog() {
 
   useEffect(() => {
     if (!listRef.current) return;
-    const el = listRef.current.querySelector<HTMLElement>(`[data-result-index="${activeIndex}"]`);
+    const el = listRef.current.querySelector<HTMLElement>(`[data-result-index="${safeActiveIndex}"]`);
     if (el) {
       el.scrollIntoView({ block: 'nearest' });
     }
-  }, [activeIndex]);
+  }, [safeActiveIndex]);
 
   if (!canSearchAny) return null;
 
@@ -229,13 +252,11 @@ export function GlobalSearchDialog() {
       )
     : null;
 
-  let runningIndex = -1;
-
   return (
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={openDialog}
         aria-label="Open global operational search"
         className="inline-flex h-8 items-center gap-2 rounded-md border border-white/[0.08] bg-[#161920] px-2.5 text-xs text-zinc-400 transition-colors hover:border-white/[0.16] hover:bg-white/[0.05] hover:text-zinc-200 whitespace-nowrap"
       >
@@ -272,7 +293,10 @@ export function GlobalSearchDialog() {
                 type="text"
                 dir="auto"
                 value={rawInput}
-                onChange={(e) => setRawInput(e.target.value)}
+                onChange={(e) => {
+                  setRawInput(e.target.value);
+                  setActiveIndex(0);
+                }}
                 placeholder="Search workers (Arabic/English), machinery, dates (YYYY-MM-DD), timesheets..."
                 className="w-full bg-transparent text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
               />
@@ -282,6 +306,7 @@ export function GlobalSearchDialog() {
                   onClick={() => {
                     setRawInput('');
                     setDebouncedQuery('');
+                    setActiveIndex(0);
                     inputRef.current?.focus();
                   }}
                   aria-label="Clear search query"
@@ -319,7 +344,10 @@ export function GlobalSearchDialog() {
                   <button
                     key={cat.key}
                     type="button"
-                    onClick={() => setCategory(cat.key)}
+                    onClick={() => {
+                      setCategory(cat.key);
+                      setActiveIndex(0);
+                    }}
                     className={cn(
                       'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors',
                       active
@@ -461,9 +489,8 @@ export function GlobalSearchDialog() {
                         </div>
                         <div className="space-y-1">
                           {groupItems.map((item) => {
-                            runningIndex += 1;
-                            const idx = runningIndex;
-                            const selected = activeIndex === idx;
+                            const idx = itemIndexMap.get(`${catKey}:${item.id}`) ?? 0;
+                            const selected = safeActiveIndex === idx;
                             return (
                               <button
                                 key={item.id}

@@ -185,24 +185,27 @@ export function MachineryView() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    const urlTab = params.get('tab');
-    const urlDate = params.get('date');
-    const urlSearch = params.get('search');
-    if (urlTab === 'daily' || urlTab === 'weekly' || urlTab === 'registry') {
-      setTab(urlTab);
-    }
-    if (urlDate && isValidDateString(urlDate)) {
-      setOperationalDate(urlDate);
-      setCustomAnchorDate(urlDate);
-    }
-    if (urlSearch) {
-      if (urlTab === 'registry') {
-        setRegistrySearch(urlSearch);
-      } else {
-        setSearch(urlSearch);
+    const t = setTimeout(() => {
+      const params = new URLSearchParams(window.location.search);
+      const urlTab = params.get('tab');
+      const urlDate = params.get('date');
+      const urlSearch = params.get('search');
+      if (urlTab === 'daily' || urlTab === 'weekly' || urlTab === 'registry') {
+        setTab(urlTab);
       }
-    }
+      if (urlDate && isValidDateString(urlDate)) {
+        setOperationalDate(urlDate);
+        setCustomAnchorDate(urlDate);
+      }
+      if (urlSearch) {
+        if (urlTab === 'registry') {
+          setRegistrySearch(urlSearch);
+        } else {
+          setSearch(urlSearch);
+        }
+      }
+    }, 0);
+    return () => clearTimeout(t);
   }, [setOperationalDate]);
 
   // Collapsed company sections in daily sheet

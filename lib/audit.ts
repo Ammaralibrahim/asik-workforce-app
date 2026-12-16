@@ -136,3 +136,73 @@ export async function recordActivityLog(entry: AuditEntryInput): Promise<void> {
   });
   invalidateAuditFacetsCache();
 }
+
+export function buildAuditFilter(searchParams: URLSearchParams): Record<string, unknown> {
+  const entityType = searchParams.get('entityType')?.trim();
+  const actionType = searchParams.get('actionType')?.trim();
+  const operationalDate = searchParams.get('date')?.trim();
+  const userId = searchParams.get('userId')?.trim();
+  const auditModule = searchParams.get('module')?.trim();
+  const roleName = searchParams.get('roleName')?.trim();
+  const startDate = searchParams.get('startDate')?.trim();
+  const endDate = searchParams.get('endDate')?.trim();
+  const search = searchParams.get('search')?.trim();
+
+  const andClauses: Record<string, unknown>[] = [];
+
+  if (entityType && entityType !== 'all') {
+    andClauses.push({ entityType });
+  }
+  if (actionType && actionType !== 'all') {
+    andClauses.push({ actionType });
+  }
+  if (operationalDate) {
+    andClauses.push({ operationalDate });
+  }
+  if (userId && userId !== 'all') {
+    andClauses.push({ $or: [{ actorId: userId }, { userId }] });
+  }
+  if (auditModule && auditModule !== 'all') {
+    andClauses.push({ module: auditModule });
+  }
+  if (roleName && roleName !== 'all') {
+    andClauses.push({ roleName });
+  }
+  if (startDate || endDate) {
+    const tsRange: Record<string, Date> = {};
+    if (startDate) {
+      const parsedStart = new Date(`${startDate}T00:00:00.000Z`);
+      if (!Number.isNaN(parsedStart.getTime())) {
+        tsRange.$gte = parsedStart;
+      }
+    }
+    if (endDate) {
+      const parsedEnd = new Date(`${endDate}T23:59:59.999Z`);
+      if (!Number.isNaN(parsedEnd.getTime())) {
+        tsRange.$lte = parsedEnd;
+      }
+    }
+    if (Object.keys(tsRange).length > 0) {
+      andClauses.push({ timestamp: tsRange });
+    }
+  }
+  if (search) {
+    const regex = { $regex: search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+    andClauses.push({
+      $or: [
+        { userName: regex },
+        { actionType: regex },
+        { entityType: regex },
+        { entityId: regex },
+        { targetId: regex },
+        { roleName: regex },
+        { module: regex },
+        { reason: regex },
+      ],
+    });
+  }
+
+  if (andClauses.length === 0) return {};
+  if (andClauses.length === 1) return andClauses[0];
+  return { $and: andClauses };
+}
