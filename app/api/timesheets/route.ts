@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { connectToDatabase } from '@/lib/db/mongoose';
+import { connectToDatabase, withDatabaseRetry } from '@/lib/db/mongoose';
 import { MachineryDailyRecordModel, MachineryModel } from '@/lib/db/models/Machinery';
 import { MachineryTimesheetModel } from '@/lib/db/models/MachineryTimesheet';
 import { requirePermission } from '@/lib/rbac/engine';
@@ -7,12 +7,13 @@ import { timesheetGenerateSchema } from '@/lib/validation/schemas';
 import { formatDayLabel, getWeekDates } from '@/lib/timezone';
 import { getOrCreateSettings } from '@/lib/settings-service';
 import { recordActivityLog } from '@/lib/audit';
-import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
+import { apiError, apiSuccess, handleRouteError, withTimedRoute } from '@/lib/api-helpers';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
-  try {
+  return withTimedRoute(req, 'GET /api/timesheets', async () => {
+    try {
     const resolved = await requirePermission(req, [
       'machinery.timesheets.view',
       'machinery.timesheets.generate',
@@ -29,19 +30,23 @@ export async function GET(req: NextRequest) {
     const filter: Record<string, unknown> = {};
     if (machineryId && machineryId !== 'all') filter.machineryId = machineryId;
 
-    const timesheets = await MachineryTimesheetModel.find(filter)
-      .sort({ generatedAt: -1 })
-      .limit(100)
-      .lean();
+    const timesheets = await withDatabaseRetry(() =>
+      MachineryTimesheetModel.find(filter)
+        .sort({ generatedAt: -1 })
+        .limit(100)
+        .lean()
+    );
 
     return apiSuccess({ timesheets });
-  } catch (err) {
-    return handleRouteError(err, 'GET /api/timesheets');
-  }
+    } catch (err) {
+      return handleRouteError(err, 'GET /api/timesheets');
+    }
+  });
 }
 
 export async function POST(req: NextRequest) {
-  try {
+  return withTimedRoute(req, 'POST /api/timesheets', async () => {
+    try {
     const resolved = await requirePermission(req, 'machinery.timesheets.generate');
     if ('errorResponse' in resolved) return resolved.errorResponse;
     const { auth } = resolved;
@@ -210,7 +215,8 @@ export async function POST(req: NextRequest) {
     });
 
     return apiSuccess({ timesheet }, 201);
-  } catch (err) {
-    return handleRouteError(err, 'POST /api/timesheets');
-  }
+    } catch (err) {
+      return handleRouteError(err, 'POST /api/timesheets');
+    }
+  });
 }

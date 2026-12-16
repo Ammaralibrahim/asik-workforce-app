@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
   Plus,
@@ -12,12 +12,14 @@ import {
   Trash2,
   X,
   CheckCircle2,
+  Loader2,
 } from 'lucide-react';
 import {
   apiFetch,
   downloadAuthenticatedFile,
   throwApiError,
 } from '@/lib/client-api';
+import { CACHE_POLICY } from '@/lib/cache-policy';
 import { useAppStore } from '@/stores/app-store';
 import { usePermissions } from '@/hooks/use-permissions';
 import { PageHeader } from '@/components/ui/PagePrimitives';
@@ -32,6 +34,7 @@ import {
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { ConfirmationDialog, FormDialog } from '@/components/ui/Dialogs';
 import { AccessDeniedState } from '@/components/ui/PermissionGate';
+import { SavedFilterBar } from '@/components/filters/SavedFilterBar';
 import type { WorkerDTO } from '@/types/domain';
 import type { ParsedWorkerPasteRow } from '@/app/api/workers/bulk-paste/route';
 
@@ -92,6 +95,13 @@ export function WorkersView() {
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const urlSearch = params.get('search');
+    if (urlSearch) setSearch(urlSearch);
+  }, []);
+
   // Create (Name only) / Edit (Full) modal
   const [formOpen, setFormOpen] = useState(false);
   const [editingWorker, setEditingWorker] = useState<WorkerDTO | null>(null);
@@ -122,9 +132,12 @@ export function WorkersView() {
   const [sourceId, setSourceId] = useState('');
   const [targetId, setTargetId] = useState('');
   const [mergeConfirmOpen, setMergeConfirmOpen] = useState(false);
+  const [merging, setMerging] = useState(false);
 
   // Delete confirmation
   const [deleteTarget, setDeleteTarget] = useState<WorkerDTO | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const settingsQuery = useQuery({
     queryKey: ['settings'],
@@ -133,7 +146,7 @@ export function WorkersView() {
       if (!res.ok || !res.data) return { workerCategories: DEFAULT_CATEGORIES };
       return res.data.settings;
     },
-    staleTime: 60_000,
+    ...CACHE_POLICY.referenceCatalog,
   });
 
   const categories = useMemo(
@@ -163,6 +176,7 @@ export function WorkersView() {
       return res.data;
     },
     placeholderData: keepPreviousData,
+    ...CACHE_POLICY.realtimeOperational,
   });
 
   const allWorkersForMergeQuery = useQuery({
@@ -173,6 +187,7 @@ export function WorkersView() {
       return res.data.workers;
     },
     enabled: mergeOpen && canMerge,
+    ...CACHE_POLICY.referenceCatalog,
   });
 
   const workers = useMemo(
@@ -283,21 +298,26 @@ export function WorkersView() {
   };
 
   const handleDeleteWorker = async () => {
-    if (!deleteTarget) return;
-    const res = await apiFetch(`/api/workers/${deleteTarget._id}`, {
-      method: 'DELETE',
-    });
-    if (!res.ok) {
-      notify({ type: 'error', title: 'Delete blocked', message: res.error });
-    } else {
-      notify({
-        type: 'success',
-        title: 'Worker removed',
-        message: `${deleteTarget.arabicName} deleted.`,
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      const res = await apiFetch(`/api/workers/${deleteTarget._id}`, {
+        method: 'DELETE',
       });
-      invalidateAfterMutation();
+      if (!res.ok) {
+        notify({ type: 'error', title: 'Delete blocked', message: res.error });
+      } else {
+        notify({
+          type: 'success',
+          title: 'Worker removed',
+          message: `${deleteTarget.arabicName} deleted.`,
+        });
+        invalidateAfterMutation();
+      }
+    } finally {
+      setDeleting(false);
+      setDeleteTarget(null);
     }
-    setDeleteTarget(null);
   };
 
   const handleParsePastedWorkers = async () => {
@@ -373,24 +393,30 @@ export function WorkersView() {
   };
 
   const handleExecuteMerge = async () => {
-    const res = await apiFetch('/api/workers/merge', {
-      method: 'POST',
-      body: JSON.stringify({ sourceWorkerId: sourceId, targetWorkerId: targetId }),
-    });
-    setMergeConfirmOpen(false);
-    if (!res.ok) {
-      notify({ type: 'error', title: 'Merge failed', message: res.error });
-      return;
+    if (merging) return;
+    setMerging(true);
+    try {
+      const res = await apiFetch('/api/workers/merge', {
+        method: 'POST',
+        body: JSON.stringify({ sourceWorkerId: sourceId, targetWorkerId: targetId }),
+      });
+      setMergeConfirmOpen(false);
+      if (!res.ok) {
+        notify({ type: 'error', title: 'Merge failed', message: res.error });
+        return;
+      }
+      notify({
+        type: 'success',
+        title: 'Duplicate workers merged',
+        message: 'Historical records migrated and source alias preserved.',
+      });
+      setMergeOpen(false);
+      setSourceId('');
+      setTargetId('');
+      invalidateAfterMutation();
+    } finally {
+      setMerging(false);
     }
-    notify({
-      type: 'success',
-      title: 'Duplicate workers merged',
-      message: 'Historical records migrated and source alias preserved.',
-    });
-    setMergeOpen(false);
-    setSourceId('');
-    setTargetId('');
-    invalidateAfterMutation();
   };
 
   const columns: DataColumn<WorkerDTO>[] = [
@@ -517,25 +543,35 @@ export function WorkersView() {
             {canExport ? (
               <button
                 type="button"
+                disabled={exporting}
                 onClick={async () => {
-                  const dl = await downloadAuthenticatedFile({
-                    url: '/api/workers/export',
-                    fallbackFileName: 'ASIK-T2-Workers.xlsx',
-                    acceptMime:
-                      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                  });
-                  if (!dl.ok) {
-                    notify({
-                      type: 'error',
-                      title: 'Workers export failed',
-                      message: dl.error,
+                  setExporting(true);
+                  try {
+                    const dl = await downloadAuthenticatedFile({
+                      url: '/api/workers/export',
+                      fallbackFileName: 'ASIK-T2-Workers.xlsx',
+                      acceptMime:
+                        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                     });
+                    if (!dl.ok) {
+                      notify({
+                        type: 'error',
+                        title: 'Workers export failed',
+                        message: dl.error,
+                      });
+                    }
+                  } finally {
+                    setExporting(false);
                   }
                 }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
+                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-50 whitespace-nowrap"
               >
-                <Download className="h-3.5 w-3.5" />
-                Export Excel
+                {exporting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Download className="h-3.5 w-3.5" />
+                )}
+                {exporting ? 'Exporting...' : 'Export Excel'}
               </button>
             ) : null}
             {canCreate ? (
@@ -591,6 +627,36 @@ export function WorkersView() {
         </select>
       </FilterBar>
 
+      <SavedFilterBar
+        module="workers"
+        currentConfig={{
+          search: search.trim() || undefined,
+          category: categoryFilter !== 'all' ? categoryFilter : undefined,
+          status: statusFilter as 'all' | 'active' | 'inactive',
+        }}
+        hasActiveFilters={
+          Boolean(search.trim()) ||
+          categoryFilter !== 'all' ||
+          statusFilter !== 'all'
+        }
+        onApplyFilter={(cfg) => {
+          setSearch(typeof cfg.search === 'string' ? cfg.search : '');
+          setCategoryFilter(
+            typeof cfg.category === 'string' && cfg.category ? cfg.category : 'all'
+          );
+          setStatusFilter(
+            cfg.status === 'active' || cfg.status === 'inactive' ? cfg.status : 'all'
+          );
+          setPage(1);
+        }}
+        onResetFilters={() => {
+          setSearch('');
+          setCategoryFilter('all');
+          setStatusFilter('all');
+          setPage(1);
+        }}
+      />
+
       {workersQuery.isLoading && !workersQuery.data ? (
         <LoadingState rows={6} />
       ) : workersQuery.isError && !workersQuery.data ? (
@@ -624,6 +690,13 @@ export function WorkersView() {
         />
       ) : (
         <>
+          {workersQuery.isError ? (
+            <ErrorState
+              title="Background refresh delayed"
+              error={workersQuery.error}
+              onRetry={() => workersQuery.refetch()}
+            />
+          ) : null}
           <DataTable columns={columns} data={workers} rowKey={(w) => w._id} />
           <Pagination
             page={page}
@@ -797,8 +870,9 @@ export function WorkersView() {
             <button
               type="submit"
               disabled={saving}
-              className="rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
             >
+              {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
               {saving ? 'Saving...' : editingWorker ? 'Save Changes' : 'Add Worker'}
             </button>
           </div>
@@ -923,6 +997,7 @@ export function WorkersView() {
               onClick={handleParsePastedWorkers}
               className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-45 whitespace-nowrap"
             >
+              {pasteParsing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
               {pasteParsing ? 'Checking...' : 'Process List'}
             </button>
           </div>
@@ -1000,7 +1075,11 @@ export function WorkersView() {
                   onClick={handleCommitPastedWorkers}
                   className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
                 >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {pasteCommitting ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                  )}
                   {pasteCommitting
                     ? 'Registering...'
                     : `Register Workers (${
@@ -1077,8 +1156,9 @@ export function WorkersView() {
 
       <ConfirmationDialog
         open={mergeConfirmOpen}
-        onClose={() => setMergeConfirmOpen(false)}
+        onClose={() => !merging && setMergeConfirmOpen(false)}
         onConfirm={handleExecuteMerge}
+        loading={merging}
         title="Confirm Worker Record Merge"
         whatWillHappen="All non-conflicting attendance and distribution records will transfer to the target worker, the source name will become an alias, and the source record will be deactivated."
         affectedRecords="Source worker historical records and target worker aliases."
@@ -1088,8 +1168,9 @@ export function WorkersView() {
 
       <ConfirmationDialog
         open={Boolean(deleteTarget)}
-        onClose={() => setDeleteTarget(null)}
+        onClose={() => !deleting && setDeleteTarget(null)}
         onConfirm={handleDeleteWorker}
+        loading={deleting}
         title="Confirm Worker Deletion"
         whatWillHappen="Permanently deletes this worker record ONLY if they have zero historical attendance or distribution records. Otherwise deletion is blocked."
         affectedRecords={

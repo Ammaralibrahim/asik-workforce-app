@@ -263,3 +263,92 @@ export function matchArabicEmployeeName(
     normalizedQuery,
   };
 }
+
+function escapeRegexChars(input: string): string {
+  return input.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const DIACRITIC_CLASS = '[\\u064B-\\u065F\\u0670\\u0640]*';
+
+/**
+ * Builds a bounded, ReDoS-safe RegExp that matches Arabic spelling variations
+ * (Alef forms أ/إ/آ/ٱ/ا, Ya forms ي/ى/ئ, Ta Marbuta ة/ه, and optional diacritics/tatweel)
+ * as well as case-insensitive Latin/numeric partial queries.
+ */
+export function buildArabicSearchRegex(rawQuery: string): RegExp | null {
+  const cleaned = rawQuery
+    .trim()
+    .slice(0, 80)
+    .replace(ARABIC_DIACRITICS_RE, '')
+    .replace(TATWEEL_RE, '')
+    .replace(/\s+/g, ' ');
+
+  if (!cleaned) return null;
+
+  let pattern = '';
+  for (const ch of cleaned) {
+    if (ch === ' ') {
+      pattern += '\\s+';
+    } else if ('أإآٱا'.includes(ch)) {
+      pattern += `[أإآٱا]${DIACRITIC_CLASS}`;
+    } else if ('يئى'.includes(ch)) {
+      pattern += `[يئى]${DIACRITIC_CLASS}`;
+    } else if ('ةه'.includes(ch)) {
+      pattern += `[ةه]${DIACRITIC_CLASS}`;
+    } else if ('وؤ'.includes(ch)) {
+      pattern += `[وؤ]${DIACRITIC_CLASS}`;
+    } else if (/[\u0621-\u064A]/.test(ch)) {
+      pattern += `${escapeRegexChars(ch)}${DIACRITIC_CLASS}`;
+    } else {
+      pattern += escapeRegexChars(ch);
+    }
+  }
+
+  try {
+    return new RegExp(pattern, 'i');
+  } catch {
+    return new RegExp(escapeRegexChars(cleaned), 'i');
+  }
+}
+
+/**
+ * Computes deterministic ranking score [0, 1] across candidate field strings so
+ * exact/prefix matches always outrank loose partial or ة/ه relaxed matches.
+ */
+export function scoreArabicSearchCandidate(
+  rawQuery: string,
+  fields: Array<string | undefined | null>
+): number {
+  const qStrict = normalizeArabicStrict(rawQuery);
+  const qRelaxed = normalizeArabicRelaxed(rawQuery);
+  const rawLower = rawQuery.trim().toLowerCase();
+  if (!qStrict && !rawLower) return 0;
+
+  let best = 0;
+  for (const field of fields) {
+    if (!field) continue;
+    const fRawLower = field.trim().toLowerCase();
+    const fStrict = normalizeArabicStrict(field);
+    const fRelaxed = normalizeArabicRelaxed(field);
+
+    if (fRawLower === rawLower || (qStrict && fStrict === qStrict)) {
+      best = Math.max(best, 1.0);
+    } else if (qRelaxed && fRelaxed === qRelaxed) {
+      best = Math.max(best, 0.96);
+    } else if (
+      (rawLower && fRawLower.startsWith(rawLower)) ||
+      (qStrict && fStrict.startsWith(qStrict))
+    ) {
+      best = Math.max(best, 0.9);
+    } else if (qStrict && fStrict.includes(qStrict)) {
+      best = Math.max(best, 0.8);
+    } else if (qRelaxed && fRelaxed.includes(qRelaxed)) {
+      best = Math.max(best, 0.72);
+    } else if (rawLower && fRawLower.includes(rawLower)) {
+      best = Math.max(best, 0.75);
+    }
+  }
+
+  return best;
+}
+

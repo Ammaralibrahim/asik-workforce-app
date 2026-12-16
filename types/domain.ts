@@ -67,6 +67,8 @@ export interface UserSession {
   authorizationVersion?: number;
   sessionVersion?: number;
   mustResetPassword?: boolean;
+  authTime?: number;
+  sessionExpiresAt?: number;
 }
 
 export interface RoleDTO {
@@ -272,3 +274,201 @@ export interface ApplicationSettingsDTO {
   reportHeaderNote: string;
   preparedByDefault: string;
 }
+
+export type GlobalSearchCategory =
+  | 'workers'
+  | 'machinery'
+  | 'attendance'
+  | 'distribution'
+  | 'machinery_records';
+
+export interface GlobalSearchResultItemDTO {
+  id: string;
+  category: GlobalSearchCategory;
+  title: string;
+  subtitle: string;
+  identifier?: string;
+  operationalDate?: string;
+  statusLabel?: string;
+  href: string;
+  score: number;
+}
+
+export interface GlobalSearchResponseDTO {
+  query: string;
+  normalizedQuery: string;
+  allowedCategories: GlobalSearchCategory[];
+  totalCount: number;
+  groups: Record<GlobalSearchCategory, GlobalSearchResultItemDTO[]>;
+}
+
+export type SavedFilterModuleType =
+  | 'workers'
+  | 'attendance'
+  | 'distribution'
+  | 'machinery'
+  | 'activity_log'
+  | 'calendar';
+
+export interface SavedFilterDTO {
+  _id: string;
+  ownerUserId: string;
+  name: string;
+  module: SavedFilterModuleType;
+  config: Record<string, unknown>;
+  isFavorite: boolean;
+  warnings?: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ActivityNotificationCategoryDTO =
+  | 'machinery'
+  | 'attendance'
+  | 'distribution'
+  | 'timesheets'
+  | 'workers'
+  | 'system';
+
+export interface ActivityNotificationDTO {
+  _id: string;
+  type: string;
+  category: ActivityNotificationCategoryDTO;
+  title: string;
+  description: string;
+  priority: 'high' | 'medium' | 'low';
+  relatedEntityType: string;
+  relatedEntityId?: string;
+  operationalDate?: string;
+  actionHref: string;
+  isRead: boolean;
+  readAt?: string | null;
+  isDismissed: boolean;
+  relatedRecordMissing?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type CalendarViewMode = 'month' | 'week' | 'day' | 'agenda';
+
+export type CalendarCategoryFilter =
+  | 'attendance'
+  | 'distribution'
+  | 'machinery'
+  | 'incomplete'
+  | 'review';
+
+export interface CalendarDaySummaryDTO {
+  date: string;
+  hasAnyActivityRecord: boolean;
+  attendance: {
+    totalRecorded: number;
+    present: number;
+    late: number;
+    absent: number;
+  } | null;
+  distribution: {
+    groupCount: number;
+    assignedCount: number;
+    undistributedCount: number | null;
+  } | null;
+  machinery: {
+    totalLogged: number;
+    workingCount: number;
+    incompleteCount: number;
+    nonWorkingCount: number;
+    totalWorkingMinutes: number;
+  } | null;
+  review: {
+    timesheetCount: number;
+    generatedCount: number;
+    reviewedCount: number;
+    approvedCount: number;
+    needsReviewCount: number;
+  } | null;
+  incompleteTotal: number;
+  requiresReview: boolean;
+  matchesFilters: boolean;
+}
+
+export interface CalendarDayDetailsDTO {
+  date: string;
+  permissions: {
+    attendance: boolean;
+    distribution: boolean;
+    machinery: boolean;
+    timesheets: boolean;
+  };
+  summary: CalendarDaySummaryDTO;
+  attendanceRecords: Array<{
+    _id: string;
+    workerId: string;
+    workerCode: string;
+    arabicName: string;
+    status: AttendanceStatus;
+    arrivalTime?: string;
+    source: AttendanceSource;
+    href: string;
+  }>;
+  distributionGroups: Array<{
+    _id: string;
+    name: string;
+    responsiblePerson: string;
+    assignedCount: number;
+    href: string;
+  }>;
+  undistributedWorkers: Array<{
+    workerId: string;
+    workerCode: string;
+    arabicName: string;
+    href: string;
+  }>;
+  machineryRecords: Array<{
+    _id: string;
+    machineryId: string;
+    machineryCode: string;
+    machineryName: string;
+    owningCompany: string;
+    dailyStatus: MachineryDailyStatus;
+    isComplete: boolean;
+    netWorkingMinutes: number | null;
+    entryTime?: string;
+    exitTime?: string;
+    validationNote?: string;
+    href: string;
+    historyHref: string;
+  }>;
+  exceptions: Array<{
+    id: string;
+    module: string;
+    severity: 'error' | 'warning';
+    title: string;
+    description: string;
+    href: string;
+  }>;
+  timesheets: Array<{
+    _id: string;
+    timesheetCode: string;
+    machineryId: string;
+    machineryName: string;
+    status: TimesheetStatus;
+    weekStartDate: string;
+    weekEndDate: string;
+    incompleteDaysCount: number;
+    href: string;
+  }>;
+}
+
+export interface CalendarAgendaDayDTO {
+  date: string;
+  summary: CalendarDaySummaryDTO;
+  highlights: Array<{
+    id: string;
+    category: 'attendance' | 'distribution' | 'machinery' | 'incomplete' | 'review';
+    title: string;
+    description: string;
+    timestamp?: string;
+    href: string;
+  }>;
+}
+

@@ -41,6 +41,8 @@ describe('Persistent Session Signing Key & Cookie Lifecycle', () => {
         DatabaseConfigurationError: class DatabaseConfigurationError extends Error {},
         isMongoConfigured: () => true,
         connectToDatabase: async () => undefined,
+        withDatabaseRetry: async (fn: () => Promise<unknown>) => fn(),
+        isTransientDatabaseError: () => false,
       }));
       vi.doMock('@/lib/db/models/SystemSecret', () => ({
         SystemSecretModel: {
@@ -102,6 +104,8 @@ describe('Persistent Session Signing Key & Cookie Lifecycle', () => {
       connectToDatabase: async () => {
         throw new Error('MongoNetworkTimeoutError');
       },
+      withDatabaseRetry: async (fn: () => Promise<unknown>) => fn(),
+      isTransientDatabaseError: () => false,
     }));
 
     const sessionMod = await import('@/lib/auth/session');
@@ -196,6 +200,8 @@ describe('Machinery Post-Mutation Auth Lifecycle Across Route Handlers', () => {
         DatabaseConfigurationError: class DatabaseConfigurationError extends Error {},
         isMongoConfigured: () => true,
         connectToDatabase: async () => undefined,
+        withDatabaseRetry: async (fn: () => Promise<unknown>) => fn(),
+        isTransientDatabaseError: () => false,
       }));
       vi.doMock('@/lib/db/models/SystemSecret', () => ({
         SystemSecretModel: {
@@ -237,17 +243,21 @@ describe('Machinery Post-Mutation Auth Lifecycle Across Route Handlers', () => {
           }),
         },
       }));
+      const roleDoc = {
+        _id: roleId,
+        slug: 'super_admin',
+        name: 'Super Admin',
+        isActive: true,
+        permissions: [],
+        updatedAt: new Date('2026-12-14T00:00:00Z'),
+      };
       vi.doMock('@/lib/db/models/Role', () => ({
         RoleModel: {
           findById: () => ({
-            lean: async () => ({
-              _id: roleId,
-              slug: 'super_admin',
-              name: 'Super Admin',
-              isActive: true,
-              permissions: [],
-              updatedAt: new Date('2026-12-14T00:00:00Z'),
+            select: () => ({
+              lean: async () => roleDoc,
             }),
+            lean: async () => roleDoc,
           }),
         },
       }));

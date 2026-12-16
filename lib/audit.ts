@@ -20,6 +20,41 @@ const REDACTED_KEYS = new Set([
   'mongodb_uri',
 ]);
 
+export interface AuditFacetsSnapshot {
+  actors: Array<{ userId: string; userName: string }>;
+  roles: string[];
+  modules: string[];
+}
+
+const AUDIT_FACETS_TTL_MS = 30_000;
+
+declare global {
+  var __asikAuditFacetsCache:
+    | { expiresAt: number; facets: AuditFacetsSnapshot }
+    | undefined;
+}
+
+export function getCachedAuditFacets(): AuditFacetsSnapshot | null {
+  const entry = global.__asikAuditFacetsCache;
+  if (!entry) return null;
+  if (Date.now() >= entry.expiresAt) {
+    global.__asikAuditFacetsCache = undefined;
+    return null;
+  }
+  return entry.facets;
+}
+
+export function setCachedAuditFacets(facets: AuditFacetsSnapshot): void {
+  global.__asikAuditFacetsCache = {
+    facets,
+    expiresAt: Date.now() + AUDIT_FACETS_TTL_MS,
+  };
+}
+
+export function invalidateAuditFacetsCache(): void {
+  global.__asikAuditFacetsCache = undefined;
+}
+
 function sanitizeValue(val: unknown): unknown {
   if (val === null || val === undefined) return val;
   if (Array.isArray(val)) return val.map(sanitizeValue);
@@ -78,7 +113,7 @@ export interface AuditEntryInput {
 }
 
 /**
- * Appends an immutable audit entry to ActivityLog.
+ * Appends an immutable audit entry to ActivityLog and invalidates facet cache.
  */
 export async function recordActivityLog(entry: AuditEntryInput): Promise<void> {
   await ActivityLogModel.create({
@@ -99,4 +134,5 @@ export async function recordActivityLog(entry: AuditEntryInput): Promise<void> {
     newValues: sanitizeForAudit(entry.newValues),
     timestamp: new Date(),
   });
+  invalidateAuditFacetsCache();
 }

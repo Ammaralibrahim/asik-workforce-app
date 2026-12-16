@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   LayoutDashboard,
+  CalendarDays,
   ClipboardCheck,
   UsersRound,
   HardHat,
@@ -34,8 +36,14 @@ import {
 } from '@/lib/client-api';
 import { DateSelector, NotificationSystem } from '@/components/ui/OperationalControls';
 import { AuthScreen } from '@/components/auth/AuthScreen';
-import { SyncQueueModal } from './SyncQueueModal';
+import { GlobalSearchDialog } from '@/components/search/GlobalSearchDialog';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import type { UserSession } from '@/types/domain';
+
+const SyncQueueModal = dynamic(
+  () => import('./SyncQueueModal').then((m) => m.SyncQueueModal),
+  { ssr: false }
+);
 
 interface NavItemConfig {
   href: string;
@@ -50,6 +58,19 @@ const NAV_ITEMS: NavItemConfig[] = [
     label: 'Dashboard',
     icon: LayoutDashboard,
     requiredAnyPermissions: ['dashboard.overview.view'],
+  },
+  {
+    href: '/calendar',
+    label: 'Operational Calendar',
+    icon: CalendarDays,
+    requiredAnyPermissions: [
+      'dashboard.overview.view',
+      'workforce.attendance.view',
+      'workforce.distribution.view',
+      'machinery.daily.view',
+      'machinery.timesheets.view',
+      'machinery.timesheets.review',
+    ],
   },
   {
     href: '/attendance',
@@ -486,7 +507,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                prefetch={false}
                 className={cn(
                   'flex items-center gap-2.5 rounded-md px-3 py-2 text-[13px] font-medium transition-colors whitespace-nowrap',
                   active
@@ -554,7 +574,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     key={item.href}
                     href={item.href}
-                    prefetch={false}
                     onClick={() => setMobileMenuOpen(false)}
                     className={cn(
                       'flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium transition-colors',
@@ -601,7 +620,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            <GlobalSearchDialog />
+            <NotificationBell />
             <DateSelector
               value={operationalDate}
               onChange={setOperationalDate}

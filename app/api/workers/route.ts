@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { connectToDatabase } from '@/lib/db/mongoose';
+import { connectToDatabase, withDatabaseRetry } from '@/lib/db/mongoose';
 import { WorkerModel } from '@/lib/db/models/Worker';
 import { requirePermission } from '@/lib/rbac/engine';
 import { workerCreateSchema } from '@/lib/validation/schemas';
@@ -7,12 +7,13 @@ import { normalizeArabicStrict } from '@/lib/arabic';
 import { getDamascusToday } from '@/lib/timezone';
 import { generateNextWorkerCode } from '@/lib/code-generator';
 import { recordActivityLog } from '@/lib/audit';
-import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
+import { apiError, apiSuccess, handleRouteError, withTimedRoute } from '@/lib/api-helpers';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
-  try {
+  return withTimedRoute(req, 'GET /api/workers', async () => {
+    try {
     const resolved = await requirePermission(req, [
       'workforce.workers.view',
       'workforce.attendance.view',
@@ -49,14 +50,19 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    const [workers, total] = await Promise.all([
-      WorkerModel.find(filter)
-        .sort({ workerCode: 1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .lean(),
-      WorkerModel.countDocuments(filter),
-    ]);
+    const [workers, total] = await withDatabaseRetry(() =>
+      Promise.all([
+        WorkerModel.find(filter)
+          .select(
+            '_id workerCode arabicName aliases englishName phone category status registrationDate notes createdAt updatedAt'
+          )
+          .sort({ workerCode: 1 })
+          .skip((page - 1) * limit)
+          .limit(limit)
+          .lean(),
+        WorkerModel.countDocuments(filter),
+      ])
+    );
 
     return apiSuccess({
       workers,
@@ -67,13 +73,15 @@ export async function GET(req: NextRequest) {
         totalPages: Math.max(1, Math.ceil(total / limit)),
       },
     });
-  } catch (err) {
-    return handleRouteError(err, 'GET /api/workers');
-  }
+    } catch (err) {
+      return handleRouteError(err, 'GET /api/workers');
+    }
+  });
 }
 
 export async function POST(req: NextRequest) {
-  try {
+  return withTimedRoute(req, 'POST /api/workers', async () => {
+    try {
     const resolved = await requirePermission(req, 'workforce.workers.create');
     if ('errorResponse' in resolved) return resolved.errorResponse;
     const { auth } = resolved;
@@ -131,7 +139,8 @@ export async function POST(req: NextRequest) {
     });
 
     return apiSuccess({ worker }, 201);
-  } catch (err) {
-    return handleRouteError(err, 'POST /api/workers');
-  }
+    } catch (err) {
+      return handleRouteError(err, 'POST /api/workers');
+    }
+  });
 }

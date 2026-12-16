@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
-import { Download, ShieldCheck } from 'lucide-react';
+import { Download, Loader2, ShieldCheck } from 'lucide-react';
+import { CACHE_POLICY } from '@/lib/cache-policy';
 import { useAppStore } from '@/stores/app-store';
 import { usePermissions } from '@/hooks/use-permissions';
 import {
@@ -52,6 +53,7 @@ export function RbacAuditTab() {
   const [roleFilter, setRoleFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [exportingCsv, setExportingCsv] = useState(false);
 
   const query = useQuery({
     queryKey: ['rbac', 'audit', moduleFilter, userIdFilter, roleFilter, search, page],
@@ -71,6 +73,7 @@ export function RbacAuditTab() {
       }
       return res.data;
     },
+    ...CACHE_POLICY.auditLogs,
     placeholderData: keepPreviousData,
   });
 
@@ -99,6 +102,13 @@ export function RbacAuditTab() {
 
   return (
     <div className="space-y-4">
+      {query.isError && query.data ? (
+        <ErrorState
+          title="Background refresh delayed"
+          error={query.error}
+          onRetry={() => void query.refetch()}
+        />
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#111318] p-3.5">
         <div className="flex flex-1 flex-wrap items-center gap-2.5">
           <SearchInput
@@ -169,24 +179,35 @@ export function RbacAuditTab() {
           <div className="flex items-center gap-2">
             <button
               type="button"
+              disabled={exportingCsv}
               onClick={async () => {
-                const dl = await downloadAuthenticatedFile({
-                  url: exportUrl('csv'),
-                  fallbackFileName: 'ASIK-Audit-Log.csv',
-                  acceptMime: 'text/csv',
-                });
-                if (!dl.ok) {
-                  notify({
-                    type: 'error',
-                    title: 'Audit export failed',
-                    message: dl.error,
+                if (exportingCsv) return;
+                setExportingCsv(true);
+                try {
+                  const dl = await downloadAuthenticatedFile({
+                    url: exportUrl('csv'),
+                    fallbackFileName: 'ASIK-Audit-Log.csv',
+                    acceptMime: 'text/csv',
                   });
+                  if (!dl.ok) {
+                    notify({
+                      type: 'error',
+                      title: 'Audit export failed',
+                      message: dl.error,
+                    });
+                  }
+                } finally {
+                  setExportingCsv(false);
                 }
               }}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-50"
             >
-              <Download className="h-3.5 w-3.5" />
-              Export CSV
+              {exportingCsv ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )}
+              {exportingCsv ? 'Exporting...' : 'Export CSV'}
             </button>
           </div>
         ) : null}

@@ -5,6 +5,7 @@ import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-quer
 import {
   Copy,
   Edit3,
+  Loader2,
   Lock,
   Plus,
   Shield,
@@ -12,6 +13,7 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
+import { CACHE_POLICY } from '@/lib/cache-policy';
 import { useAppStore } from '@/stores/app-store';
 import { usePermissions } from '@/hooks/use-permissions';
 import { apiFetch, throwApiError } from '@/lib/client-api';
@@ -49,6 +51,7 @@ export function RolesManagementTab() {
       }
       return res.data.roles;
     },
+    ...CACHE_POLICY.referenceCatalog,
     placeholderData: keepPreviousData,
   });
 
@@ -227,6 +230,13 @@ export function RolesManagementTab() {
 
   return (
     <div className="space-y-4">
+      {rolesQuery.isError && rolesQuery.data ? (
+        <ErrorState
+          title="Background refresh delayed"
+          error={rolesQuery.error}
+          onRetry={() => void rolesQuery.refetch()}
+        />
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#111318] p-4">
         <div>
           <h3 className="font-display text-sm font-semibold text-zinc-100">
@@ -460,8 +470,9 @@ export function RolesManagementTab() {
             <button
               type="submit"
               disabled={creating}
-              className="h-9 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
             >
+              {creating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
               {creating ? 'Creating...' : duplicateSource ? 'Duplicate & Configure' : 'Create & Configure'}
             </button>
           </div>
@@ -541,8 +552,9 @@ export function RolesManagementTab() {
               <button
                 type="submit"
                 disabled={savingMeta}
-                className="h-9 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
+                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
               >
+                {savingMeta ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                 {savingMeta ? 'Saving...' : 'Save Role'}
               </button>
             </div>

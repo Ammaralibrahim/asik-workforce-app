@@ -1,16 +1,17 @@
 import { NextRequest } from 'next/server';
-import { connectToDatabase } from '@/lib/db/mongoose';
+import { connectToDatabase, withDatabaseRetry } from '@/lib/db/mongoose';
 import { MachineryModel } from '@/lib/db/models/Machinery';
 import { requirePermission } from '@/lib/rbac/engine';
 import { machineryCreateSchema } from '@/lib/validation/schemas';
 import { generateNextMachineryCode } from '@/lib/code-generator';
 import { recordActivityLog } from '@/lib/audit';
-import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
+import { apiError, apiSuccess, handleRouteError, withTimedRoute } from '@/lib/api-helpers';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
-  try {
+  return withTimedRoute(req, 'GET /api/machinery', async () => {
+    try {
     const resolved = await requirePermission(req, [
       'machinery.fleet.view',
       'machinery.daily.view',
@@ -47,10 +48,14 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    const [machines, distinctCompanies] = await Promise.all([
-      MachineryModel.find(filter).sort({ owningCompany: 1, name: 1, machineryCode: 1 }).lean(),
-      MachineryModel.distinct('owningCompany'),
-    ]);
+    const [machines, distinctCompanies] = await withDatabaseRetry(() =>
+      Promise.all([
+        MachineryModel.find(filter)
+          .sort({ owningCompany: 1, name: 1, machineryCode: 1 })
+          .lean(),
+        MachineryModel.distinct('owningCompany'),
+      ])
+    );
 
     const companies = (distinctCompanies as string[])
       .map((c) => (c || '').trim())
@@ -58,13 +63,15 @@ export async function GET(req: NextRequest) {
       .sort((a, b) => a.localeCompare(b, 'ar'));
 
     return apiSuccess({ machines, companies });
-  } catch (err) {
-    return handleRouteError(err, 'GET /api/machinery');
-  }
+    } catch (err) {
+      return handleRouteError(err, 'GET /api/machinery');
+    }
+  });
 }
 
 export async function POST(req: NextRequest) {
-  try {
+  return withTimedRoute(req, 'POST /api/machinery', async () => {
+    try {
     const resolved = await requirePermission(req, 'machinery.fleet.create');
     if ('errorResponse' in resolved) return resolved.errorResponse;
     const { auth } = resolved;
@@ -122,7 +129,8 @@ export async function POST(req: NextRequest) {
     });
 
     return apiSuccess({ machine }, 201);
-  } catch (err) {
-    return handleRouteError(err, 'POST /api/machinery');
-  }
+    } catch (err) {
+      return handleRouteError(err, 'POST /api/machinery');
+    }
+  });
 }

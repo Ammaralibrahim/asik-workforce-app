@@ -12,9 +12,11 @@ import {
   AlertTriangle,
   X,
   RotateCcw,
+  Loader2,
 } from 'lucide-react';
 import { useAppStore } from '@/stores/app-store';
 import { apiFetch, resilientMutate, throwApiError } from '@/lib/client-api';
+import { CACHE_POLICY } from '@/lib/cache-policy';
 import {
   deleteOfflineDraft,
   getOfflineDraft,
@@ -33,7 +35,9 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { ConfirmationDialog, FormDialog } from '@/components/ui/Dialogs';
 import { ImportDialog } from '@/components/ui/OperationalControls';
 import { AccessDeniedState } from '@/components/ui/PermissionGate';
+import { SavedFilterBar } from '@/components/filters/SavedFilterBar';
 import { usePermissions } from '@/hooks/use-permissions';
+import { isValidDateString, getDamascusToday } from '@/lib/timezone';
 import type { AttendanceStatus, WorkerDTO } from '@/types/domain';
 import type { ParsedWhatsAppRow } from '@/lib/whatsapp-parser';
 
@@ -96,8 +100,22 @@ export function AttendanceView() {
   const canDelete = can('workforce.attendance.delete');
   const canCreateWorker = can('workforce.workers.create');
 
+  const setOperationalDate = useAppStore((s) => s.setOperationalDate);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const urlDate = params.get('date');
+    const urlSearch = params.get('search');
+    if (urlDate && isValidDateString(urlDate)) {
+      setOperationalDate(urlDate);
+    }
+    if (urlSearch) {
+      setSearch(urlSearch);
+    }
+  }, [setOperationalDate]);
 
   // Prominent inline Morning Attendance Paste panel
   const [waText, setWaText] = useState('');
@@ -123,6 +141,8 @@ export function AttendanceView() {
 
   // Delete & Bulk Replace Confirmations
   const [deleteTarget, setDeleteTarget] = useState<EnrichedAttendanceRow | null>(null);
+  const [deletingAttendance, setDeletingAttendance] = useState(false);
+  const [savingManual, setSavingManual] = useState(false);
   const [confirmReplaceOpen, setConfirmReplaceOpen] = useState(false);
   const [pendingCommitTarget, setPendingCommitTarget] = useState<'whatsapp' | 'excel' | null>(null);
 
@@ -140,6 +160,7 @@ export function AttendanceView() {
     },
     enabled: canView,
     placeholderData: keepPreviousData,
+    ...CACHE_POLICY.realtimeOperational,
   });
 
   const workersQuery = useQuery({
@@ -151,6 +172,7 @@ export function AttendanceView() {
     },
     enabled: canView && canCreate,
     placeholderData: keepPreviousData,
+    ...CACHE_POLICY.referenceCatalog,
   });
 
   const workers = useMemo(() => workersQuery.data ?? [], [workersQuery.data]);
@@ -342,43 +364,49 @@ export function AttendanceView() {
 
   const handleManualCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingManual) return;
     if (!selectedWorkerId) {
       notify({ type: 'warning', title: 'Select a worker first' });
       return;
     }
 
-    const res = await resilientMutate<{ inactiveWorkerWarning?: string | null }>({
-      endpoint: '/api/attendance',
-      method: 'POST',
-      body: {
+    setSavingManual(true);
+    try {
+      const res = await resilientMutate<{ inactiveWorkerWarning?: string | null }>({
+        endpoint: '/api/attendance',
+        method: 'POST',
+        body: {
+          operationalDate,
+          workerId: selectedWorkerId,
+          status: manualStatus,
+          arrivalTime: arrivalTime || '',
+          source: 'manual',
+          notes: manualNotes,
+        },
+        entityLabel: `Attendance (${operationalDate})`,
         operationalDate,
-        workerId: selectedWorkerId,
-        status: manualStatus,
-        arrivalTime: arrivalTime || '',
-        source: 'manual',
-        notes: manualNotes,
-      },
-      entityLabel: `Attendance (${operationalDate})`,
-      operationalDate,
-      allowOfflineQueue: true,
-    });
-
-    if (res.ok) {
-      notify({
-        type: res.data?.inactiveWorkerWarning ? 'warning' : 'success',
-        title: 'Attendance recorded',
-        message: res.data?.inactiveWorkerWarning || 'Saved to MongoDB.',
+        allowOfflineQueue: true,
       });
-      setManualOpen(false);
-      setSelectedWorkerId('');
-      setArrivalTime('');
-      setManualNotes('');
-      invalidateAttendanceRelated();
-    } else if (res.queuedOffline) {
-      notify({ type: 'warning', title: 'Saved offline', message: res.error });
-      setManualOpen(false);
-    } else {
-      notify({ type: 'error', title: 'Could not record attendance', message: res.error });
+
+      if (res.ok) {
+        notify({
+          type: res.data?.inactiveWorkerWarning ? 'warning' : 'success',
+          title: 'Attendance recorded',
+          message: res.data?.inactiveWorkerWarning || 'Saved to MongoDB.',
+        });
+        setManualOpen(false);
+        setSelectedWorkerId('');
+        setArrivalTime('');
+        setManualNotes('');
+        invalidateAttendanceRelated();
+      } else if (res.queuedOffline) {
+        notify({ type: 'warning', title: 'Saved offline', message: res.error });
+        setManualOpen(false);
+      } else {
+        notify({ type: 'error', title: 'Could not record attendance', message: res.error });
+      }
+    } finally {
+      setSavingManual(false);
     }
   };
 
@@ -418,24 +446,29 @@ export function AttendanceView() {
   };
 
   const handleDeleteAttendance = async () => {
-    if (!deleteTarget) return;
-    const res = await apiFetch<{ removedDistribution: boolean }>(
-      `/api/attendance/${deleteTarget._id}`,
-      { method: 'DELETE' }
-    );
-    if (res.ok) {
-      notify({
-        type: 'success',
-        title: 'Attendance record removed',
-        message: res.data?.removedDistribution
-          ? 'Associated same-day distribution assignment was also cleared.'
-          : undefined,
-      });
-      invalidateAttendanceRelated();
-    } else {
-      notify({ type: 'error', title: 'Delete failed', message: res.error });
+    if (!deleteTarget || deletingAttendance) return;
+    setDeletingAttendance(true);
+    try {
+      const res = await apiFetch<{ removedDistribution: boolean }>(
+        `/api/attendance/${deleteTarget._id}`,
+        { method: 'DELETE' }
+      );
+      if (res.ok) {
+        notify({
+          type: 'success',
+          title: 'Attendance record removed',
+          message: res.data?.removedDistribution
+            ? 'Associated same-day distribution assignment was also cleared.'
+            : undefined,
+        });
+        invalidateAttendanceRelated();
+      } else {
+        notify({ type: 'error', title: 'Delete failed', message: res.error });
+      }
+    } finally {
+      setDeletingAttendance(false);
+      setDeleteTarget(null);
     }
-    setDeleteTarget(null);
   };
 
   const executeBatchCommit = async (mode: 'whatsapp' | 'excel') => {
@@ -814,7 +847,11 @@ export function AttendanceView() {
           onClick={() => triggerCommit(mode)}
           className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
         >
-          <CheckCircle2 className="h-3.5 w-3.5" />
+          {committingBatch ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <CheckCircle2 className="h-3.5 w-3.5" />
+          )}
           {committingBatch
             ? 'Saving...'
             : `Confirm & Save (${
@@ -949,6 +986,7 @@ export function AttendanceView() {
                 onClick={handleParseWhatsApp}
                 className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-45"
               >
+                {waParsing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                 {waParsing ? 'Processing...' : 'Process List'}
               </button>
             </div>
@@ -977,6 +1015,38 @@ export function AttendanceView() {
         </select>
       </FilterBar>
 
+      <SavedFilterBar
+        module="attendance"
+        currentConfig={{
+          search: search.trim() || undefined,
+          status: statusFilter as 'all' | 'present' | 'late' | 'absent',
+          dateMode: 'fixed',
+          fixedDate: operationalDate,
+        }}
+        hasActiveFilters={Boolean(search.trim()) || statusFilter !== 'all'}
+        onApplyFilter={(cfg) => {
+          setSearch(typeof cfg.search === 'string' ? cfg.search : '');
+          setStatusFilter(
+            cfg.status === 'present' || cfg.status === 'late' || cfg.status === 'absent'
+              ? cfg.status
+              : 'all'
+          );
+          if (cfg.dateMode === 'today') {
+            setOperationalDate(getDamascusToday());
+          } else if (
+            cfg.dateMode === 'fixed' &&
+            typeof cfg.fixedDate === 'string' &&
+            isValidDateString(cfg.fixedDate)
+          ) {
+            setOperationalDate(cfg.fixedDate);
+          }
+        }}
+        onResetFilters={() => {
+          setSearch('');
+          setStatusFilter('all');
+        }}
+      />
+
       {attendanceQuery.isLoading && !data ? (
         <LoadingState rows={6} />
       ) : attendanceQuery.isError && !data ? (
@@ -1001,7 +1071,16 @@ export function AttendanceView() {
           }
         />
       ) : (
-        <DataTable columns={columns} data={data.records} rowKey={(r) => r._id} />
+        <>
+          {attendanceQuery.isError ? (
+            <ErrorState
+              title="Background refresh delayed"
+              error={attendanceQuery.error}
+              onRetry={() => attendanceQuery.refetch()}
+            />
+          ) : null}
+          <DataTable columns={columns} data={data.records} rowKey={(r) => r._id} />
+        </>
       )}
 
       {/* Manual Entry Modal */}
@@ -1093,9 +1172,11 @@ export function AttendanceView() {
             </button>
             <button
               type="submit"
-              className="rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500"
+              disabled={savingManual}
+              className="inline-flex items-center gap-1.5 rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
             >
-              Save Record
+              {savingManual ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+              {savingManual ? 'Saving...' : 'Save Record'}
             </button>
           </div>
         </form>
@@ -1121,8 +1202,9 @@ export function AttendanceView() {
 
       <ConfirmationDialog
         open={Boolean(deleteTarget)}
-        onClose={() => setDeleteTarget(null)}
+        onClose={() => !deletingAttendance && setDeleteTarget(null)}
         onConfirm={handleDeleteAttendance}
+        loading={deletingAttendance}
         title="Confirm Attendance Record Deletion"
         whatWillHappen="Removes this attendance entry for the selected operational date. If the worker was distributed today, their distribution assignment will also be cleared."
         affectedRecords={

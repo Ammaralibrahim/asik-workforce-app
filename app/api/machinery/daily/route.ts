@@ -1,17 +1,18 @@
 import { NextRequest } from 'next/server';
-import { connectToDatabase } from '@/lib/db/mongoose';
+import { connectToDatabase, withDatabaseRetry } from '@/lib/db/mongoose';
 import { MachineryDailyRecordModel, MachineryModel } from '@/lib/db/models/Machinery';
 import { requirePermission } from '@/lib/rbac/engine';
 import { machineryDailyCreateSchema } from '@/lib/validation/schemas';
 import { calculateMachineryWorkingMinutes } from '@/lib/machinery-calc';
 import { getDamascusToday, isValidDateString } from '@/lib/timezone';
 import { recordActivityLog } from '@/lib/audit';
-import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
+import { apiError, apiSuccess, handleRouteError, withTimedRoute } from '@/lib/api-helpers';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
-  try {
+  return withTimedRoute(req, 'GET /api/machinery/daily', async () => {
+    try {
     const resolved = await requirePermission(req, [
       'machinery.daily.view',
       'machinery.daily.create',
@@ -32,13 +33,15 @@ export async function GET(req: NextRequest) {
     const companyFilter = searchParams.get('company')?.trim();
     const search = searchParams.get('search')?.trim().toLowerCase();
 
-    const records = await MachineryDailyRecordModel.find({ operationalDate: date })
-      .populate(
-        'machineryId',
-        'machineryCode name owningCompany driverName category plateNumber defaultOperatorName responsibleEngineer status'
-      )
-      .sort({ owningCompanySnapshot: 1, createdAt: 1 })
-      .lean();
+    const records = await withDatabaseRetry(() =>
+      MachineryDailyRecordModel.find({ operationalDate: date })
+        .populate(
+          'machineryId',
+          'machineryCode name owningCompany driverName category plateNumber defaultOperatorName responsibleEngineer status'
+        )
+        .sort({ owningCompanySnapshot: 1, createdAt: 1 })
+        .lean()
+    );
 
     const mapped = records.map((r) => {
       const m = r.machineryId as unknown as {
@@ -185,13 +188,15 @@ export async function GET(req: NextRequest) {
         totalWorkingMinutes,
       },
     });
-  } catch (err) {
-    return handleRouteError(err, 'GET /api/machinery/daily');
-  }
+    } catch (err) {
+      return handleRouteError(err, 'GET /api/machinery/daily');
+    }
+  });
 }
 
 export async function POST(req: NextRequest) {
-  try {
+  return withTimedRoute(req, 'POST /api/machinery/daily', async () => {
+    try {
     const resolved = await requirePermission(req, 'machinery.daily.create');
     if ('errorResponse' in resolved) return resolved.errorResponse;
     const { auth } = resolved;
@@ -294,7 +299,8 @@ export async function POST(req: NextRequest) {
     });
 
     return apiSuccess({ record }, 201);
-  } catch (err) {
-    return handleRouteError(err, 'POST /api/machinery/daily');
-  }
+    } catch (err) {
+      return handleRouteError(err, 'POST /api/machinery/daily');
+    }
+  });
 }

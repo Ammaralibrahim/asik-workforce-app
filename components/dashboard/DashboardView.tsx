@@ -10,6 +10,7 @@ import {
   Truck,
   FileSpreadsheet,
   RefreshCw,
+  Loader2,
 } from 'lucide-react';
 import { useAppStore } from '@/stores/app-store';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -18,6 +19,7 @@ import {
   downloadReportFile,
   throwApiError,
 } from '@/lib/client-api';
+import { CACHE_POLICY } from '@/lib/cache-policy';
 import { formatMinutesToHHMM } from '@/lib/machinery-calc';
 import { PageHeader, StatCard } from '@/components/ui/PagePrimitives';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -112,6 +114,7 @@ export function DashboardView() {
   const canViewAudit = can('audit.logs.view');
 
   const notify = useAppStore((s) => s.notify);
+  const [downloadingReportId, setDownloadingReportId] = React.useState<string | null>(null);
 
   const dashboardQuery = useQuery({
     queryKey: ['dashboard', operationalDate],
@@ -126,6 +129,7 @@ export function DashboardView() {
       return res.data;
     },
     placeholderData: keepPreviousData,
+    ...CACHE_POLICY.realtimeOperational,
   });
 
   const data = dashboardQuery.data ?? null;
@@ -192,6 +196,13 @@ export function DashboardView() {
         />
       ) : data ? (
         <>
+          {dashboardQuery.isError ? (
+            <ErrorState
+              title="Background refresh delayed"
+              error={dashboardQuery.error}
+              onRetry={() => dashboardQuery.refetch()}
+            />
+          ) : null}
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard
               label="Total Workers Present"
@@ -575,23 +586,32 @@ export function DashboardView() {
                           {canDownloadReports ? (
                             <button
                               type="button"
+                              disabled={downloadingReportId === rep._id}
                               onClick={async () => {
-                                const dl = await downloadReportFile({
-                                  url: `/api/reports/${rep._id}/download`,
-                                  format: rep.format,
-                                  fallbackFileName: `ASIK-Report-${rep.operationalDate}.${rep.format}`,
-                                });
-                                if (!dl.ok) {
-                                  notify({
-                                    type: 'error',
-                                    title: 'Report download failed',
-                                    message: dl.error,
+                                setDownloadingReportId(rep._id);
+                                try {
+                                  const dl = await downloadReportFile({
+                                    url: `/api/reports/${rep._id}/download`,
+                                    format: rep.format === 'pdf' ? 'pdf' : 'xlsx',
+                                    fallbackFileName: `ASIK-Report-${rep.operationalDate}.${rep.format}`,
                                   });
+                                  if (!dl.ok) {
+                                    notify({
+                                      type: 'error',
+                                      title: 'Report download failed',
+                                      message: dl.error,
+                                    });
+                                  }
+                                } finally {
+                                  setDownloadingReportId(null);
                                 }
                               }}
-                              className="rounded border border-white/[0.08] bg-[#161920] px-2.5 py-1 font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
+                              className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2.5 py-1 font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-50 whitespace-nowrap"
                             >
-                              Download
+                              {downloadingReportId === rep._id ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : null}
+                              {downloadingReportId === rep._id ? 'Saving...' : 'Download'}
                             </button>
                           ) : null}
                         </div>

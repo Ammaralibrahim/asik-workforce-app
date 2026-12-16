@@ -2,11 +2,12 @@
 
 import React, { useState } from 'react';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
-import { Save, KeyRound, Database, Sliders, ShieldCheck } from 'lucide-react';
+import { Save, KeyRound, Database, Sliders, ShieldCheck, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/stores/app-store';
 import { usePermissions } from '@/hooks/use-permissions';
 import { apiFetch, throwApiError } from '@/lib/client-api';
+import { CACHE_POLICY } from '@/lib/cache-policy';
 import { PageHeader } from '@/components/ui/PagePrimitives';
 import { ErrorState, LoadingState } from '@/components/ui/DataStates';
 import { AccessControlHub } from '@/components/settings/rbac/AccessControlHub';
@@ -43,6 +44,7 @@ export function SettingsView() {
   // Password change
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
 
   const settingsQuery = useQuery({
     queryKey: ['settings'],
@@ -55,6 +57,7 @@ export function SettingsView() {
       return res.data.settings;
     },
     placeholderData: keepPreviousData,
+    ...CACHE_POLICY.referenceCatalog,
   });
 
   const settings = settingsDraft ?? settingsQuery.data ?? null;
@@ -100,27 +103,33 @@ export function SettingsView() {
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await apiFetch<{ updated?: boolean; user?: NonNullable<typeof user> }>(
-      '/api/auth/account',
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          action: 'change_password',
-          currentPassword,
-          newPassword,
-        }),
+    if (changingPassword) return;
+    setChangingPassword(true);
+    try {
+      const res = await apiFetch<{ updated?: boolean; user?: NonNullable<typeof user> }>(
+        '/api/auth/account',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'change_password',
+            currentPassword,
+            newPassword,
+          }),
+        }
+      );
+      if (!res.ok) {
+        notify({ type: 'error', title: 'Password change failed', message: res.error });
+        return;
       }
-    );
-    if (!res.ok) {
-      notify({ type: 'error', title: 'Password change failed', message: res.error });
-      return;
+      if (res.data?.user) {
+        setUser(res.data.user);
+      }
+      setCurrentPassword('');
+      setNewPassword('');
+      notify({ type: 'success', title: 'Password updated securely with Argon2id' });
+    } finally {
+      setChangingPassword(false);
     }
-    if (res.data?.user) {
-      setUser(res.data.user);
-    }
-    setCurrentPassword('');
-    setNewPassword('');
-    notify({ type: 'success', title: 'Password updated securely with Argon2id' });
   };
 
   return (
@@ -183,6 +192,13 @@ export function SettingsView() {
                   onSubmit={handleSaveSettings}
                   className="space-y-4 rounded-lg border border-white/[0.08] bg-[#111318] p-5"
                 >
+                  {settingsQuery.isError ? (
+                    <ErrorState
+                      title="Background refresh delayed"
+                      error={settingsQuery.error}
+                      onRetry={() => settingsQuery.refetch()}
+                    />
+                  ) : null}
                   <div className="flex items-center justify-between">
                     <h2 className="font-display text-sm font-semibold text-zinc-100">
                       Company, Project &amp; Report Configuration
@@ -308,7 +324,11 @@ export function SettingsView() {
                         disabled={saving}
                         className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
                       >
-                        <Save className="h-3.5 w-3.5" />
+                        {saving ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Save className="h-3.5 w-3.5" />
+                        )}
                         {saving ? 'Saving...' : 'Save Configuration'}
                       </button>
                     </div>
@@ -362,9 +382,11 @@ export function SettingsView() {
               </div>
               <button
                 type="submit"
-                className="rounded-md border border-white/[0.09] bg-[#161920] px-3.5 py-2 text-xs font-medium text-zinc-200 hover:bg-white/[0.06]"
+                disabled={changingPassword}
+                className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3.5 py-2 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-50"
               >
-                Update Password
+                {changingPassword ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                {changingPassword ? 'Updating...' : 'Update Password'}
               </button>
             </form>
 

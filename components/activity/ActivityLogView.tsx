@@ -2,12 +2,13 @@
 
 import React, { useMemo, useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
-import { Download, Eye, RotateCcw, ShieldCheck } from 'lucide-react';
+import { Download, Eye, Loader2, RotateCcw, ShieldCheck } from 'lucide-react';
 import {
   apiFetch,
   downloadAuthenticatedFile,
   throwApiError,
 } from '@/lib/client-api';
+import { CACHE_POLICY } from '@/lib/cache-policy';
 import { useAppStore } from '@/stores/app-store';
 import { usePermissions } from '@/hooks/use-permissions';
 import { formatDamascusTimestamp } from '@/lib/timezone';
@@ -22,6 +23,7 @@ import {
 } from '@/components/ui/DataStates';
 import { FormDialog } from '@/components/ui/Dialogs';
 import { AccessDeniedState } from '@/components/ui/PermissionGate';
+import { SavedFilterBar } from '@/components/filters/SavedFilterBar';
 
 interface ActivityRow {
   _id: string;
@@ -69,6 +71,14 @@ export function ActivityLogView() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [inspectLog, setInspectLog] = useState<ActivityRow | null>(null);
+  const [exportingType, setExportingType] = useState<'csv' | 'json' | null>(null);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const urlSearch = params.get('search');
+    if (urlSearch) setSearch(urlSearch);
+  }, []);
 
   const buildParams = (extra?: Record<string, string>) => {
     const params = new URLSearchParams({
@@ -110,6 +120,7 @@ export function ActivityLogView() {
       return res.data;
     },
     placeholderData: keepPreviousData,
+    ...CACHE_POLICY.auditLogs,
   });
 
   const logs = useMemo(() => logsQuery.data?.logs ?? [], [logsQuery.data]);
@@ -226,45 +237,65 @@ export function ActivityLogView() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                disabled={exportingType !== null}
                 onClick={async () => {
-                  const dl = await downloadAuthenticatedFile({
-                    url: csvUrl,
-                    fallbackFileName: 'ASIK-Audit-Log.csv',
-                    acceptMime: 'text/csv',
-                  });
-                  if (!dl.ok) {
-                    notify({
-                      type: 'error',
-                      title: 'CSV export failed',
-                      message: dl.error,
+                  setExportingType('csv');
+                  try {
+                    const dl = await downloadAuthenticatedFile({
+                      url: csvUrl,
+                      fallbackFileName: 'ASIK-Audit-Log.csv',
+                      acceptMime: 'text/csv',
                     });
+                    if (!dl.ok) {
+                      notify({
+                        type: 'error',
+                        title: 'CSV export failed',
+                        message: dl.error,
+                      });
+                    }
+                  } finally {
+                    setExportingType(null);
                   }
                 }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
+                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-50 whitespace-nowrap"
               >
-                <Download className="h-3.5 w-3.5" />
-                Export CSV
+                {exportingType === 'csv' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Download className="h-3.5 w-3.5" />
+                )}
+                {exportingType === 'csv' ? 'Exporting CSV...' : 'Export CSV'}
               </button>
               <button
                 type="button"
+                disabled={exportingType !== null}
                 onClick={async () => {
-                  const dl = await downloadAuthenticatedFile({
-                    url: jsonUrl,
-                    fallbackFileName: 'ASIK-Audit-Log.json',
-                    acceptMime: 'application/json',
-                  });
-                  if (!dl.ok) {
-                    notify({
-                      type: 'error',
-                      title: 'JSON export failed',
-                      message: dl.error,
+                  setExportingType('json');
+                  try {
+                    const dl = await downloadAuthenticatedFile({
+                      url: jsonUrl,
+                      fallbackFileName: 'ASIK-Audit-Log.json',
+                      acceptMime: 'application/json',
                     });
+                    if (!dl.ok) {
+                      notify({
+                        type: 'error',
+                        title: 'JSON export failed',
+                        message: dl.error,
+                      });
+                    }
+                  } finally {
+                    setExportingType(null);
                   }
                 }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
+                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-50 whitespace-nowrap"
               >
-                <Download className="h-3.5 w-3.5" />
-                Export JSON
+                {exportingType === 'json' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Download className="h-3.5 w-3.5" />
+                )}
+                {exportingType === 'json' ? 'Exporting JSON...' : 'Export JSON'}
               </button>
             </div>
           ) : null
@@ -390,6 +421,52 @@ export function ActivityLogView() {
         </button>
       </FilterBar>
 
+      <SavedFilterBar
+        module="activity_log"
+        currentConfig={{
+          search: search.trim() || undefined,
+          entityType: entityType !== 'all' ? entityType : undefined,
+          module: moduleFilter !== 'all' ? moduleFilter : undefined,
+          userId: userIdFilter !== 'all' ? userIdFilter : undefined,
+          roleName: roleFilter !== 'all' ? roleFilter : undefined,
+          actionType: actionFilter.trim() || undefined,
+          startDate: startDate || undefined,
+          endDate: endDate || undefined,
+        }}
+        hasActiveFilters={
+          Boolean(search.trim()) ||
+          entityType !== 'all' ||
+          moduleFilter !== 'all' ||
+          userIdFilter !== 'all' ||
+          roleFilter !== 'all' ||
+          Boolean(actionFilter.trim()) ||
+          Boolean(startDate) ||
+          Boolean(endDate)
+        }
+        onApplyFilter={(cfg) => {
+          setSearch(typeof cfg.search === 'string' ? cfg.search : '');
+          setEntityType(
+            typeof cfg.entityType === 'string' && cfg.entityType ? cfg.entityType : 'all'
+          );
+          setModuleFilter(
+            typeof cfg.module === 'string' && cfg.module ? cfg.module : 'all'
+          );
+          setUserIdFilter(
+            typeof cfg.userId === 'string' && cfg.userId ? cfg.userId : 'all'
+          );
+          setRoleFilter(
+            typeof cfg.roleName === 'string' && cfg.roleName ? cfg.roleName : 'all'
+          );
+          setActionFilter(
+            typeof cfg.actionType === 'string' ? cfg.actionType : ''
+          );
+          setStartDate(typeof cfg.startDate === 'string' ? cfg.startDate : '');
+          setEndDate(typeof cfg.endDate === 'string' ? cfg.endDate : '');
+          setPage(1);
+        }}
+        onResetFilters={resetFilters}
+      />
+
       {logsQuery.isLoading && !logsQuery.data ? (
         <LoadingState rows={6} />
       ) : logsQuery.isError && !logsQuery.data ? (
@@ -404,6 +481,13 @@ export function ActivityLogView() {
         />
       ) : (
         <>
+          {logsQuery.isError ? (
+            <ErrorState
+              title="Background refresh delayed"
+              error={logsQuery.error}
+              onRetry={() => logsQuery.refetch()}
+            />
+          ) : null}
           <DataTable columns={columns} data={logs} rowKey={(l) => l._id} />
           <Pagination
             page={page}

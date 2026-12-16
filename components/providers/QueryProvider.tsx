@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { CACHE_POLICY } from '@/lib/cache-policy';
 import { shouldRetryQuery } from '@/lib/client-api';
 
 export function QueryProvider({ children }: { children: React.ReactNode }) {
@@ -10,8 +11,8 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
       new QueryClient({
         defaultOptions: {
           queries: {
-            staleTime: 30_000,
-            gcTime: 10 * 60_000,
+            staleTime: CACHE_POLICY.realtimeOperational.staleTime,
+            gcTime: CACHE_POLICY.realtimeOperational.gcTime,
             refetchOnWindowFocus: false,
             retry: shouldRetryQuery,
           },

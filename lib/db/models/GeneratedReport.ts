@@ -34,6 +34,8 @@ const GeneratedReportSchema = new Schema<IGeneratedReport>(
 );
 
 GeneratedReportSchema.index({ createdAt: -1 });
+GeneratedReportSchema.index({ reportType: 1, createdAt: -1 });
+GeneratedReportSchema.index({ operationalDate: 1, createdAt: -1 });
 
 export const GeneratedReportModel: Model<IGeneratedReport> =
   mongoose.models.GeneratedReport ||

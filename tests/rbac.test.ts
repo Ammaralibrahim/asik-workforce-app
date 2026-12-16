@@ -491,6 +491,8 @@ describe('API Authorization Middleware Deny-By-Default Enforcement', () => {
     }));
     vi.doMock('@/lib/db/mongoose', () => ({
       connectToDatabase: async () => undefined,
+      withDatabaseRetry: async (fn: () => Promise<unknown>) => fn(),
+      isTransientDatabaseError: () => false,
     }));
     vi.doMock('@/lib/rbac/bootstrap', () => ({
       ensureRbacInitialized: async () => undefined,
@@ -517,16 +519,22 @@ describe('API Authorization Middleware Deny-By-Default Enforcement', () => {
     }));
     vi.doMock('@/lib/db/models/Role', () => ({
       RoleModel: {
-        findById: () => ({
-          lean: async () => ({
+        findById: () => {
+          const doc = {
             _id: roleObjectId,
             slug: 'data_entry',
             name: 'Data Entry',
             isActive: true,
             permissions: currentRolePerms,
             updatedAt: currentRoleUpdatedAt,
-          }),
-        }),
+          };
+          return {
+            select: () => ({
+              lean: async () => doc,
+            }),
+            lean: async () => doc,
+          };
+        },
       },
     }));
     vi.doMock('@/lib/db/models/UserPermissionOverride', () => ({

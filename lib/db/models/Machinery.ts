@@ -45,6 +45,8 @@ const MachinerySchema = new Schema<IMachinery>(
   { timestamps: true }
 );
 
+MachinerySchema.index({ status: 1, name: 1 });
+
 export const MachineryModel: Model<IMachinery> =
   mongoose.models.Machinery || mongoose.model<IMachinery>('Machinery', MachinerySchema);
 
@@ -124,6 +126,8 @@ MachineryDailyRecordSchema.index(
 MachineryDailyRecordSchema.index(
   { machineryId: 1, operationalDate: -1, sessionNumber: 1 }
 );
+MachineryDailyRecordSchema.index({ operationalDate: 1, dailyStatus: 1 });
+MachineryDailyRecordSchema.index({ operationalDate: 1, isComplete: 1, dailyStatus: 1 });
 
 export const MachineryDailyRecordModel: Model<IMachineryDailyRecord> =
   mongoose.models.MachineryDailyRecord ||

@@ -2,12 +2,18 @@ import crypto from 'node:crypto';
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { SignJWT, jwtVerify } from 'jose';
-import { connectToDatabase, isMongoConfigured } from '@/lib/db/mongoose';
+import {
+  connectToDatabase,
+  isMongoConfigured,
+  withDatabaseRetry,
+} from '@/lib/db/mongoose';
 import { SystemSecretModel } from '@/lib/db/models/SystemSecret';
+import { logStructured } from '@/lib/logger';
 import type { UserSession } from '@/types/domain';
 
 export const SESSION_COOKIE_NAME = 'asik_t2_session';
-const SESSION_MAX_AGE_SECONDS = 60 * 60 * 12; // 12-hour operational shift session
+export const SESSION_MAX_AGE_SECONDS = 86_400; // Exact 24-hour absolute session duration
+export const SESSION_MAX_AGE_MS = SESSION_MAX_AGE_SECONDS * 1000;
 const SIGNING_KEY_DOC_ID = 'session_signing_key';
 
 export const NO_CACHE_AUTH_HEADERS: Record<string, string> = {
@@ -26,6 +32,37 @@ export class SessionVerificationUnavailableError extends Error {
 declare global {
   var __asikSessionSecret: Uint8Array | undefined;
   var __asikSessionSecretPromise: Promise<Uint8Array> | undefined;
+}
+
+/**
+ * Computes anchored 24-hour absolute expiration bounds so intermediate token
+ * re-issuances (e.g. password rotation) NEVER silently extend past authTime + 24h.
+ */
+export function resolveSessionExpirationBounds(
+  session: Pick<UserSession, 'authTime' | 'sessionExpiresAt'>,
+  nowMs = Date.now()
+): { authTime: number; sessionExpiresAt: number; remainingSeconds: number } {
+  const authTime =
+    typeof session.authTime === 'number' && Number.isFinite(session.authTime)
+      ? session.authTime
+      : nowMs;
+  const maxAbsoluteExpiresAt = authTime + SESSION_MAX_AGE_MS;
+  const requestedExpiresAt =
+    typeof session.sessionExpiresAt === 'number' &&
+    Number.isFinite(session.sessionExpiresAt)
+      ? Math.min(session.sessionExpiresAt, maxAbsoluteExpiresAt)
+      : maxAbsoluteExpiresAt;
+
+  const remainingSeconds = Math.max(
+    1,
+    Math.min(SESSION_MAX_AGE_SECONDS, Math.floor((requestedExpiresAt - nowMs) / 1000))
+  );
+
+  return {
+    authTime,
+    sessionExpiresAt: requestedExpiresAt,
+    remainingSeconds,
+  };
 }
 
 /**
@@ -53,17 +90,22 @@ export async function getSigningSecret(): Promise<Uint8Array> {
   if (!global.__asikSessionSecretPromise) {
     global.__asikSessionSecretPromise = (async () => {
       try {
-        await connectToDatabase();
-        const generatedHex = crypto.randomBytes(32).toString('hex');
-        const doc = await SystemSecretModel.findOneAndUpdate(
-          { _id: SIGNING_KEY_DOC_ID },
-          { $setOnInsert: { _id: SIGNING_KEY_DOC_ID, secretHex: generatedHex } },
-          { upsert: true, new: true, setDefaultsOnInsert: true }
-        )
-          .select('secretHex')
-          .lean();
+        const doc = await withDatabaseRetry(async () => {
+          await connectToDatabase();
+          const generatedHex = crypto.randomBytes(32).toString('hex');
+          return SystemSecretModel.findOneAndUpdate(
+            { _id: SIGNING_KEY_DOC_ID },
+            { $setOnInsert: { _id: SIGNING_KEY_DOC_ID, secretHex: generatedHex } },
+            { upsert: true, new: true, setDefaultsOnInsert: true }
+          )
+            .select('secretHex')
+            .lean();
+        });
 
-        const resolvedHex = doc?.secretHex || generatedHex;
+        const resolvedHex = doc?.secretHex;
+        if (!resolvedHex) {
+          throw new Error('SystemSecret document did not yield a signing key.');
+        }
         const keyBytes = Uint8Array.from(Buffer.from(resolvedHex, 'hex'));
         global.__asikSessionSecret = keyBytes;
         return keyBytes;
@@ -83,6 +125,9 @@ export async function getSigningSecret(): Promise<Uint8Array> {
 
 export async function signSessionToken(session: UserSession): Promise<string> {
   const secret = await getSigningSecret();
+  const { authTime, sessionExpiresAt } = resolveSessionExpirationBounds(session);
+  const expSeconds = Math.floor(sessionExpiresAt / 1000);
+
   return new SignJWT({
     userId: session.userId,
     email: session.email,
@@ -92,10 +137,12 @@ export async function signSessionToken(session: UserSession): Promise<string> {
     roleSlug: session.roleSlug,
     authorizationVersion: session.authorizationVersion ?? 1,
     sessionVersion: session.sessionVersion ?? 1,
+    authTime,
+    sessionExpiresAt,
   })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setExpirationTime(`${SESSION_MAX_AGE_SECONDS}s`)
+    .setExpirationTime(expSeconds)
     .sign(secret);
 }
 
@@ -111,6 +158,24 @@ export async function verifySessionToken(token: string): Promise<UserSession | n
     ) {
       return null;
     }
+
+    const nowMs = Date.now();
+    const authTime =
+      typeof payload.authTime === 'number'
+        ? payload.authTime
+        : typeof payload.iat === 'number'
+          ? payload.iat * 1000
+          : nowMs;
+    const hardCapExpiresAt = authTime + SESSION_MAX_AGE_MS;
+    const sessionExpiresAt =
+      typeof payload.sessionExpiresAt === 'number'
+        ? Math.min(payload.sessionExpiresAt, hardCapExpiresAt)
+        : hardCapExpiresAt;
+
+    if (nowMs >= sessionExpiresAt) {
+      return null;
+    }
+
     return {
       userId: payload.userId,
       email: payload.email,
@@ -126,6 +191,8 @@ export async function verifySessionToken(token: string): Promise<UserSession | n
         typeof payload.sessionVersion === 'number'
           ? payload.sessionVersion
           : undefined,
+      authTime,
+      sessionExpiresAt,
     };
   } catch {
     return null;
@@ -168,9 +235,14 @@ function formatCookieAttributes(secure: boolean, maxAge: number): string {
 export function attachSessionCookie(
   res: NextResponse,
   token: string,
-  req?: NextRequest
+  req?: NextRequest,
+  maxAgeSeconds = SESSION_MAX_AGE_SECONDS
 ): void {
-  const attrs = formatCookieAttributes(isSecureRequest(req), SESSION_MAX_AGE_SECONDS);
+  const boundedMaxAge = Math.max(
+    1,
+    Math.min(SESSION_MAX_AGE_SECONDS, Math.floor(maxAgeSeconds))
+  );
+  const attrs = formatCookieAttributes(isSecureRequest(req), boundedMaxAge);
   res.headers.append('Set-Cookie', `${SESSION_COOKIE_NAME}=${token}; ${attrs}`);
 }
 
@@ -249,6 +321,10 @@ export async function requireAuthenticatedSession(
     }
     return { session };
   } catch (err) {
+    logStructured('error', 'session_verification_error', {
+      path: req.nextUrl?.pathname,
+      error: err instanceof Error ? err.message : String(err),
+    });
     if (err instanceof Error && err.name === 'SessionVerificationUnavailableError') {
       return {
         errorResponse: NextResponse.json(

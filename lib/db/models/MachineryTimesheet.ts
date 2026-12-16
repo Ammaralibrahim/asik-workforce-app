@@ -86,6 +86,7 @@ const MachineryTimesheetSchema = new Schema<IMachineryTimesheet>(
 );
 
 MachineryTimesheetSchema.index({ machineryId: 1, weekStartDate: 1 });
+MachineryTimesheetSchema.index({ weekStartDate: 1, weekEndDate: 1, status: 1 });
 
 export const MachineryTimesheetModel: Model<IMachineryTimesheet> =
   mongoose.models.MachineryTimesheet ||

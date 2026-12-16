@@ -1,14 +1,15 @@
 import { NextRequest } from 'next/server';
-import { connectToDatabase } from '@/lib/db/mongoose';
+import { connectToDatabase, withDatabaseRetry } from '@/lib/db/mongoose';
 import { MachineryDailyRecordModel, MachineryModel } from '@/lib/db/models/Machinery';
 import { requirePermission } from '@/lib/rbac/engine';
 import { formatDayLabel, getDamascusToday, getWeekDates, isValidDateString } from '@/lib/timezone';
-import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
+import { apiError, apiSuccess, handleRouteError, withTimedRoute } from '@/lib/api-helpers';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
-  try {
+  return withTimedRoute(req, 'GET /api/machinery/weekly', async () => {
+    try {
     const resolved = await requirePermission(req, [
       'machinery.daily.view',
       'machinery.timesheets.view',
@@ -28,14 +29,22 @@ export async function GET(req: NextRequest) {
 
     const { weekStartDate, weekEndDate, dates } = getWeekDates(anchorDate);
 
-    const [machines, records] = await Promise.all([
-      MachineryModel.find().sort({ owningCompany: 1, name: 1, machineryCode: 1 }).lean(),
-      MachineryDailyRecordModel.find({
-        operationalDate: { $gte: weekStartDate, $lte: weekEndDate },
-      })
-        .sort({ operationalDate: 1, sessionNumber: 1 })
-        .lean(),
-    ]);
+    const [machines, records] = await withDatabaseRetry(() =>
+      Promise.all([
+        MachineryModel.find()
+          .select('_id machineryCode name owningCompany driverName defaultOperatorName status')
+          .sort({ owningCompany: 1, name: 1, machineryCode: 1 })
+          .lean(),
+        MachineryDailyRecordModel.find({
+          operationalDate: { $gte: weekStartDate, $lte: weekEndDate },
+        })
+          .select(
+            '_id machineryId operationalDate sessionNumber dailyStatus entryTime startTime break1Time break2Time exitTime endTime breakMinutes netWorkingMinutes isComplete owningCompanySnapshot machineryNameSnapshot driverNameSnapshot notes'
+          )
+          .sort({ operationalDate: 1, sessionNumber: 1 })
+          .lean(),
+      ])
+    );
 
     const machineById = new Map(machines.map((m) => [String(m._id), m]));
 
@@ -207,7 +216,8 @@ export async function GET(req: NextRequest) {
         totalIncompleteDays,
       },
     });
-  } catch (err) {
-    return handleRouteError(err, 'GET /api/machinery/weekly');
-  }
+    } catch (err) {
+      return handleRouteError(err, 'GET /api/machinery/weekly');
+    }
+  });
 }

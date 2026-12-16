@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Lock, ShieldCheck, AlertCircle, Database } from 'lucide-react';
+import { Lock, ShieldCheck, AlertCircle, Database, Loader2, RefreshCw } from 'lucide-react';
 import { apiFetch } from '@/lib/client-api';
 import type { UserSession } from '@/types/domain';
 
@@ -18,13 +18,14 @@ export function AuthScreen({
   dbConnected: boolean;
   dbError?: string | null;
   onAuthenticated: (user: UserSession, permissions: string[]) => void;
-  onRetryHealth: () => void;
+  onRetryHealth: () => Promise<void> | void;
 }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [bootstrapPasscode, setBootstrapPasscode] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [retryingHealth, setRetryingHealth] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (!dbConfigured || !dbConnected) {
@@ -69,10 +70,20 @@ export function AuthScreen({
           <div className="mt-5 flex justify-end">
             <button
               type="button"
-              onClick={onRetryHealth}
-              className="rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500"
+              disabled={retryingHealth}
+              onClick={async () => {
+                if (retryingHealth) return;
+                setRetryingHealth(true);
+                try {
+                  await onRetryHealth();
+                } finally {
+                  setRetryingHealth(false);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
             >
-              Retry Connection
+              <RefreshCw className={`h-3.5 w-3.5 ${retryingHealth ? 'animate-spin' : ''}`} />
+              {retryingHealth ? 'Retrying...' : 'Retry Connection'}
             </button>
           </div>
         </div>
@@ -222,7 +233,9 @@ export function AuthScreen({
             disabled={submitting}
             className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-violet-600 px-4 text-sm font-medium text-white hover:bg-violet-500 disabled:opacity-50 transition-colors"
           >
-            {requiresSetup ? (
+            {submitting ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : requiresSetup ? (
               <ShieldCheck className="h-4 w-4" />
             ) : (
               <Lock className="h-4 w-4" />

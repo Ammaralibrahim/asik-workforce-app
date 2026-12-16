@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
@@ -22,6 +23,7 @@ import {
   resilientMutate,
   throwApiError,
 } from '@/lib/client-api';
+import { CACHE_POLICY } from '@/lib/cache-policy';
 import {
   formatMinutesToDecimalHours,
   formatMinutesToHHMM,
@@ -39,8 +41,26 @@ import { FormDialog } from '@/components/ui/Dialogs';
 import { TimeField24 } from '@/components/ui/TimeField24';
 import { AccessDeniedState } from '@/components/ui/PermissionGate';
 import { usePermissions } from '@/hooks/use-permissions';
-import { MachineryAnalytics } from './MachineryAnalytics';
-import { MachineryTimeline } from './MachineryTimeline';
+
+const MachineryAnalytics = dynamic(
+  () => import('./MachineryAnalytics').then((m) => m.MachineryAnalytics),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-64 animate-pulse rounded-lg border border-white/[0.08] bg-[#111318]" />
+    ),
+  }
+);
+
+const MachineryTimeline = dynamic(
+  () => import('./MachineryTimeline').then((m) => m.MachineryTimeline),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-48 animate-pulse rounded-lg border border-white/[0.08] bg-[#111318]" />
+    ),
+  }
+);
 import type {
   HistoryPeriodPreset,
   HistoryStatusFilter,
@@ -221,6 +241,7 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
     },
     enabled: canView,
     placeholderData: keepPreviousData,
+    ...CACHE_POLICY.historicalAnalytics,
   });
 
   const data = historyQuery.data;
@@ -501,6 +522,13 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
 
   return (
     <div className="space-y-6 pb-20">
+      {historyQuery.isError ? (
+        <ErrorState
+          title="Background refresh delayed"
+          error={historyQuery.error}
+          onRetry={() => void historyQuery.refetch()}
+        />
+      ) : null}
       {/* Machinery Profile Header */}
       <header className="rounded-lg border border-white/[0.08] bg-[#111318] p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">

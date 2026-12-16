@@ -1,3 +1,4 @@
+import { withDatabaseRetry } from '@/lib/db/mongoose';
 import { WorkerModel } from '@/lib/db/models/Worker';
 import { MachineryModel } from '@/lib/db/models/Machinery';
 
@@ -29,7 +30,9 @@ async function generateNextCode(
 }
 
 export async function generateNextWorkerCode(): Promise<string> {
-  const docs = await WorkerModel.find().select('workerCode').lean();
+  const docs = await withDatabaseRetry(() =>
+    WorkerModel.find().select({ _id: 0, workerCode: 1 }).lean()
+  );
   return generateNextCode(
     'W',
     docs.map((d) => d.workerCode)
@@ -38,7 +41,9 @@ export async function generateNextWorkerCode(): Promise<string> {
 
 export async function generateNextWorkerCodes(count: number): Promise<string[]> {
   if (count <= 0) return [];
-  const docs = await WorkerModel.find().select('workerCode').lean();
+  const docs = await withDatabaseRetry(() =>
+    WorkerModel.find().select({ _id: 0, workerCode: 1 }).lean()
+  );
   const codes = docs.map((d) => d.workerCode);
   const generated: string[] = [];
   for (let i = 0; i < count; i++) {
@@ -49,7 +54,9 @@ export async function generateNextWorkerCodes(count: number): Promise<string[]> 
 }
 
 export async function generateNextMachineryCode(): Promise<string> {
-  const docs = await MachineryModel.find().select('machineryCode').lean();
+  const docs = await withDatabaseRetry(() =>
+    MachineryModel.find().select({ _id: 0, machineryCode: 1 }).lean()
+  );
   return generateNextCode(
     'M',
     docs.map((d) => d.machineryCode)

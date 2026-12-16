@@ -1,3 +1,4 @@
+import { withDatabaseRetry } from '@/lib/db/mongoose';
 import { WorkerModel } from '@/lib/db/models/Worker';
 import { AttendanceModel } from '@/lib/db/models/Attendance';
 import {
@@ -10,10 +11,72 @@ import { evaluateDistributionInvariants } from '@/lib/distribution-rules';
 import { getWeekDates } from '@/lib/timezone';
 import type { ValidationIssue } from '@/types/domain';
 
+export interface ValidationWorkerSlice {
+  _id: unknown;
+  workerCode: string;
+  arabicName: string;
+  normalizedArabicName: string;
+  status: string;
+}
+
+export interface ValidationAttendanceSlice {
+  _id: unknown;
+  workerId: unknown;
+  status: string;
+}
+
+export interface ValidationGroupSlice {
+  _id: unknown;
+}
+
+export interface ValidationAssignmentSlice {
+  _id: unknown;
+  workerId: unknown;
+  groupId: unknown;
+}
+
+export interface ValidationMachinerySlice {
+  _id: unknown;
+  machineryCode: string;
+  name: string;
+  status: string;
+}
+
+export interface ValidationMachineryDailySlice {
+  _id: unknown;
+  machineryId: unknown;
+  machineryNameSnapshot?: string;
+  dailyStatus: string;
+  isComplete: boolean;
+  validationNote?: string;
+}
+
+export interface ValidationTimesheetSlice {
+  _id: unknown;
+  timesheetCode: string;
+  machineryName: string;
+  dailyRows: Array<{
+    dailyStatus: string;
+    isComplete: boolean;
+  }>;
+}
+
+export interface PreloadedValidationInputs {
+  workers?: ValidationWorkerSlice[];
+  attendanceRows?: ValidationAttendanceSlice[];
+  groups?: ValidationGroupSlice[];
+  assignments?: ValidationAssignmentSlice[];
+  machines?: ValidationMachinerySlice[];
+  machineryDailyRows?: ValidationMachineryDailySlice[];
+  weekTimesheets?: ValidationTimesheetSlice[];
+}
+
 export async function runOperationalValidation(
-  operationalDate: string
+  operationalDate: string,
+  preloaded?: PreloadedValidationInputs
 ): Promise<ValidationIssue[]> {
   const issues: ValidationIssue[] = [];
+  const { weekStartDate } = getWeekDates(operationalDate);
 
   const [
     workers,
@@ -22,19 +85,51 @@ export async function runOperationalValidation(
     assignments,
     machines,
     machineryDailyRows,
-  ] = await Promise.all([
-    WorkerModel.find({ mergedIntoId: { $exists: false } }).lean(),
-    AttendanceModel.find({ operationalDate }).lean(),
-    DistributionGroupModel.find({ operationalDate }).lean(),
-    DistributionAssignmentModel.find({ operationalDate }).lean(),
-    MachineryModel.find().lean(),
-    MachineryDailyRecordModel.find({ operationalDate }).lean(),
-  ]);
+    weekTimesheets,
+  ] = await withDatabaseRetry(() =>
+    Promise.all([
+      preloaded?.workers
+        ? Promise.resolve(preloaded.workers)
+        : WorkerModel.find({ mergedIntoId: { $exists: false } })
+            .select('_id workerCode arabicName normalizedArabicName status')
+            .lean(),
+      preloaded?.attendanceRows
+        ? Promise.resolve(preloaded.attendanceRows)
+        : AttendanceModel.find({ operationalDate })
+            .select('_id workerId status')
+            .lean(),
+      preloaded?.groups
+        ? Promise.resolve(preloaded.groups)
+        : DistributionGroupModel.find({ operationalDate })
+            .select('_id')
+            .lean(),
+      preloaded?.assignments
+        ? Promise.resolve(preloaded.assignments)
+        : DistributionAssignmentModel.find({ operationalDate })
+            .select('_id workerId groupId')
+            .lean(),
+      preloaded?.machines
+        ? Promise.resolve(preloaded.machines)
+        : MachineryModel.find()
+            .select('_id machineryCode name status')
+            .lean(),
+      preloaded?.machineryDailyRows
+        ? Promise.resolve(preloaded.machineryDailyRows)
+        : MachineryDailyRecordModel.find({ operationalDate })
+            .select('_id machineryId machineryNameSnapshot dailyStatus isComplete validationNote')
+            .lean(),
+      preloaded?.weekTimesheets
+        ? Promise.resolve(preloaded.weekTimesheets)
+        : MachineryTimesheetModel.find({ weekStartDate })
+            .select('_id timesheetCode machineryName dailyRows.dailyStatus dailyRows.isComplete')
+            .lean(),
+    ])
+  );
 
   const workerMap = new Map(workers.map((w) => [String(w._id), w]));
 
   // 1. Detect duplicate normalized worker names in registry
-  const nameBuckets = new Map<string, typeof workers>();
+  const nameBuckets = new Map<string, ValidationWorkerSlice[]>();
   for (const w of workers) {
     const bucket = nameBuckets.get(w.normalizedArabicName) ?? [];
     bucket.push(w);
@@ -176,8 +271,6 @@ export async function runOperationalValidation(
   }
 
   // 5. Weekly timesheet completeness check for active machines in current week
-  const { weekStartDate } = getWeekDates(operationalDate);
-  const weekTimesheets = await MachineryTimesheetModel.find({ weekStartDate }).lean();
   for (const ts of weekTimesheets) {
     const incompleteDays = ts.dailyRows.filter(
       (r) => r.dailyStatus === 'working' && !r.isComplete

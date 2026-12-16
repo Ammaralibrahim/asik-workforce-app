@@ -18,6 +18,7 @@ import {
 import { useAppStore } from '@/stores/app-store';
 import { usePermissions } from '@/hooks/use-permissions';
 import { apiFetch, downloadReportFile, throwApiError } from '@/lib/client-api';
+import { CACHE_POLICY } from '@/lib/cache-policy';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/ui/PagePrimitives';
 import { DataTable, DataColumn } from '@/components/ui/DataTable';
@@ -172,6 +173,7 @@ export function ReportsView() {
       return res.data.reports;
     },
     placeholderData: keepPreviousData,
+    ...CACHE_POLICY.realtimeOperational,
   });
 
   const timesheetsQuery = useQuery({
@@ -183,6 +185,7 @@ export function ReportsView() {
       return res.data.timesheets;
     },
     placeholderData: keepPreviousData,
+    ...CACHE_POLICY.historicalAnalytics,
   });
 
   const machineryQuery = useQuery({
@@ -196,7 +199,7 @@ export function ReportsView() {
       if (!res.ok || !res.data) return { machines: [], companies: [] };
       return res.data;
     },
-    staleTime: 60_000,
+    ...CACHE_POLICY.referenceCatalog,
   });
 
   const distributionQuery = useQuery({
@@ -209,7 +212,7 @@ export function ReportsView() {
       if (!res.ok || !res.data) return [];
       return res.data.groups ?? [];
     },
-    staleTime: 30_000,
+    ...CACHE_POLICY.realtimeOperational,
   });
 
   const timesheets = useMemo(() => timesheetsQuery.data ?? [], [timesheetsQuery.data]);
@@ -1121,7 +1124,16 @@ export function ReportsView() {
             description="Generated XLSX and PDF files are stored with deterministic snapshots for verified redownload."
           />
         ) : (
-          <DataTable columns={archiveColumns} data={archive} rowKey={(r) => r._id} />
+          <>
+            {archiveQuery.isError ? (
+              <ErrorState
+                title="Background refresh delayed"
+                error={archiveQuery.error}
+                onRetry={() => archiveQuery.refetch()}
+              />
+            ) : null}
+            <DataTable columns={archiveColumns} data={archive} rowKey={(r) => r._id} />
+          </>
         )}
       </section>
     </div>

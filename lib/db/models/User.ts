@@ -45,6 +45,8 @@ const UserSchema = new Schema<IUser>(
   { timestamps: true }
 );
 
+UserSchema.index({ roleId: 1, status: 1, isActive: 1 });
+
 UserSchema.pre('validate', function () {
   if (this.status) {
     this.isActive = this.status === 'active';

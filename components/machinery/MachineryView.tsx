@@ -22,7 +22,9 @@ import {
   Layers,
   Moon,
   ArrowUpRight,
+  Loader2,
 } from 'lucide-react';
+import { CACHE_POLICY } from '@/lib/cache-policy';
 import { useAppStore } from '@/stores/app-store';
 import {
   apiFetch,
@@ -54,7 +56,9 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { ConfirmationDialog, FormDialog } from '@/components/ui/Dialogs';
 import { TimeField24 } from '@/components/ui/TimeField24';
 import { AccessDeniedState } from '@/components/ui/PermissionGate';
+import { SavedFilterBar } from '@/components/filters/SavedFilterBar';
 import { usePermissions } from '@/hooks/use-permissions';
+import { getDamascusToday, isValidDateString } from '@/lib/timezone';
 import type {
   MachineryDTO,
   MachineryDailyRecordDTO,
@@ -159,6 +163,7 @@ export function MachineryView() {
   ]);
   const canViewAnyMachinery = canViewDaily || canViewFleet || canViewTimesheets;
 
+  const setOperationalDate = useAppStore((s) => s.setOperationalDate);
   const [tab, setTab] = useState<TabKey>('daily');
   const availableTabs: Array<{ id: TabKey; label: string }> = [];
   // populated cleanly once counts are derived; determine activeTab safely below
@@ -177,6 +182,28 @@ export function MachineryView() {
   const tsAnchorDate = customAnchorDate ?? operationalDate;
   const [weeklyCompanyFilter, setWeeklyCompanyFilter] = useState('all');
   const [weeklyMachineFilter, setWeeklyMachineFilter] = useState('all');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const urlTab = params.get('tab');
+    const urlDate = params.get('date');
+    const urlSearch = params.get('search');
+    if (urlTab === 'daily' || urlTab === 'weekly' || urlTab === 'registry') {
+      setTab(urlTab);
+    }
+    if (urlDate && isValidDateString(urlDate)) {
+      setOperationalDate(urlDate);
+      setCustomAnchorDate(urlDate);
+    }
+    if (urlSearch) {
+      if (urlTab === 'registry') {
+        setRegistrySearch(urlSearch);
+      } else {
+        setSearch(urlSearch);
+      }
+    }
+  }, [setOperationalDate]);
 
   // Collapsed company sections in daily sheet
   const [collapsedCompanies, setCollapsedCompanies] = useState<Record<string, boolean>>({});
@@ -214,6 +241,13 @@ export function MachineryView() {
   // Submission locks preventing duplicate concurrent creates/updates
   const [savingMachine, setSavingMachine] = useState(false);
   const [savingDaily, setSavingDaily] = useState(false);
+  const [issuingTimesheetId, setIssuingTimesheetId] = useState<string | null>(null);
+  const [updatingTsStatus, setUpdatingTsStatus] = useState<'reviewed' | 'approved' | null>(
+    null
+  );
+  const [downloadingTsKey, setDownloadingTsKey] = useState<string | null>(null);
+  const [deletingMachine, setDeletingMachine] = useState(false);
+  const [deletingDaily, setDeletingDaily] = useState(false);
 
   // Preview Modal
   const [previewTs, setPreviewTs] = useState<MachineryTimesheetDTO | null>(null);
@@ -236,6 +270,7 @@ export function MachineryView() {
       return res.data;
     },
     enabled: canViewFleet || canCreateDaily,
+    ...CACHE_POLICY.referenceCatalog,
     placeholderData: keepPreviousData,
   });
 
@@ -260,6 +295,7 @@ export function MachineryView() {
       return res.data;
     },
     enabled: canViewDaily,
+    ...CACHE_POLICY.realtimeOperational,
     placeholderData: keepPreviousData,
   });
 
@@ -282,6 +318,7 @@ export function MachineryView() {
       return res.data;
     },
     enabled: canViewDaily || canViewTimesheets,
+    ...CACHE_POLICY.historicalAnalytics,
     placeholderData: keepPreviousData,
   });
 
@@ -295,6 +332,7 @@ export function MachineryView() {
       return res.data.timesheets;
     },
     enabled: canViewTimesheets,
+    ...CACHE_POLICY.historicalAnalytics,
     placeholderData: keepPreviousData,
   });
 
@@ -834,64 +872,83 @@ export function MachineryView() {
       notify({ type: 'warning', title: 'Select a machine first' });
       return;
     }
-    const res = await apiFetch<{ timesheet: MachineryTimesheetDTO }>('/api/timesheets', {
-      method: 'POST',
-      body: JSON.stringify({
-        machineryId,
-        anchorDate: tsAnchorDate,
-      }),
-    });
-    if (!res.ok || !res.data) {
-      notify({ type: 'error', title: 'Timesheet generation failed', message: res.error });
-      return;
+    if (issuingTimesheetId) return;
+    setIssuingTimesheetId(machineryId);
+    try {
+      const res = await apiFetch<{ timesheet: MachineryTimesheetDTO }>('/api/timesheets', {
+        method: 'POST',
+        body: JSON.stringify({
+          machineryId,
+          anchorDate: tsAnchorDate,
+        }),
+      });
+      if (!res.ok || !res.data) {
+        notify({ type: 'error', title: 'Timesheet generation failed', message: res.error });
+        return;
+      }
+      notify({
+        type: 'success',
+        title: 'Weekly timesheet snapshot issued',
+        message: res.data.timesheet.timesheetCode,
+      });
+      setPreviewTs(res.data.timesheet);
+      await invalidateMachineryQueries();
+    } finally {
+      setIssuingTimesheetId(null);
     }
-    notify({
-      type: 'success',
-      title: 'Weekly timesheet snapshot issued',
-      message: res.data.timesheet.timesheetCode,
-    });
-    setPreviewTs(res.data.timesheet);
-    invalidateMachineryQueries();
   };
 
   const handleUpdateTimesheetStatus = async (
     ts: MachineryTimesheetDTO,
     nextStatus: 'reviewed' | 'approved'
   ) => {
-    const res = await apiFetch<{ timesheet: MachineryTimesheetDTO }>(
-      `/api/timesheets/${ts._id}`,
-      {
-        method: 'PATCH',
-        body: JSON.stringify({ status: nextStatus }),
+    if (updatingTsStatus) return;
+    setUpdatingTsStatus(nextStatus);
+    try {
+      const res = await apiFetch<{ timesheet: MachineryTimesheetDTO }>(
+        `/api/timesheets/${ts._id}`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ status: nextStatus }),
+        }
+      );
+      if (!res.ok || !res.data) {
+        notify({ type: 'error', title: 'Status update failed', message: res.error });
+        return;
       }
-    );
-    if (!res.ok || !res.data) {
-      notify({ type: 'error', title: 'Status update failed', message: res.error });
-      return;
+      notify({ type: 'success', title: `Timesheet marked ${nextStatus}` });
+      setPreviewTs(res.data.timesheet);
+      await invalidateMachineryQueries();
+    } finally {
+      setUpdatingTsStatus(null);
     }
-    notify({ type: 'success', title: `Timesheet marked ${nextStatus}` });
-    setPreviewTs(res.data.timesheet);
-    invalidateMachineryQueries();
   };
 
   const handleDownloadTimesheet = async (
     ts: MachineryTimesheetDTO,
     format: 'xlsx' | 'pdf'
   ) => {
-    const dl = await downloadReportFile({
-      url: `/api/timesheets/${ts._id}/export?format=${format}`,
-      format,
-      fallbackFileName: `${ts.timesheetCode}.${format}`,
-    });
-    if (!dl.ok) {
-      notify({ type: 'error', title: 'Timesheet download failed', message: dl.error });
-      return;
+    const key = `${ts._id}:${format}`;
+    if (downloadingTsKey) return;
+    setDownloadingTsKey(key);
+    try {
+      const dl = await downloadReportFile({
+        url: `/api/timesheets/${ts._id}/export?format=${format}`,
+        format,
+        fallbackFileName: `${ts.timesheetCode}.${format}`,
+      });
+      if (!dl.ok) {
+        notify({ type: 'error', title: 'Timesheet download failed', message: dl.error });
+        return;
+      }
+      notify({
+        type: 'success',
+        title: `Timesheet ${format.toUpperCase()} downloaded`,
+        message: dl.fileName,
+      });
+    } finally {
+      setDownloadingTsKey(null);
     }
-    notify({
-      type: 'success',
-      title: `Timesheet ${format.toUpperCase()} downloaded`,
-      message: dl.fileName,
-    });
   };
 
   const registryColumns: DataColumn<MachineryDTO>[] = [
@@ -1051,11 +1108,14 @@ export function MachineryView() {
     activeTab === 'daily'
       ? (canViewDaily && dailyQuery.data ? dailyQuery.error : null) ||
         (canViewFleet && !registryQuery.data ? registryQuery.error : null)
-      : activeTab === 'registry'
-        ? canViewFleet && registryQuery.data
-          ? registryQuery.error
-          : null
-        : null;
+      : activeTab === 'weekly'
+        ? (weeklyQuery.data ? weeklyQuery.error : null) ||
+          (canViewTimesheets && timesheetsQuery.data ? timesheetsQuery.error : null)
+        : activeTab === 'registry'
+          ? canViewFleet && registryQuery.data
+            ? registryQuery.error
+            : null
+          : null;
 
   return (
     <div className="space-y-5 pb-20">
@@ -1119,10 +1179,13 @@ export function MachineryView() {
 
       {backgroundRefreshError ? (
         <ErrorState
+          title="Background refresh delayed"
           error={backgroundRefreshError}
           onRetry={() => {
             if (canViewDaily) void dailyQuery.refetch();
             if (canViewFleet || canCreateDaily) void registryQuery.refetch();
+            if (canViewDaily || canViewTimesheets) void weeklyQuery.refetch();
+            if (canViewTimesheets) void timesheetsQuery.refetch();
           }}
         />
       ) : null}
@@ -1205,8 +1268,14 @@ export function MachineryView() {
                   onClick={() => populateActiveMutation.mutate()}
                   className="inline-flex h-9 items-center gap-1.5 rounded-md border border-violet-500/30 bg-violet-500/10 px-3 text-xs font-medium text-violet-200 hover:bg-violet-500/20 disabled:opacity-50 whitespace-nowrap"
                 >
-                  <Layers className="h-3.5 w-3.5" />
-                  Load Active Fleet ({unloggedActiveMachines.length})
+                  {populateActiveMutation.isPending ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Layers className="h-3.5 w-3.5" />
+                  )}
+                  {populateActiveMutation.isPending
+                    ? 'Loading Fleet...'
+                    : `Load Active Fleet (${unloggedActiveMachines.length})`}
                 </button>
               ) : null}
               {canExportDailyReport ? (
@@ -1217,7 +1286,11 @@ export function MachineryView() {
                     onClick={() => void handleExportDailySheet('xlsx')}
                     className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-45 whitespace-nowrap"
                   >
-                    <Download className="h-3.5 w-3.5 text-emerald-400" />
+                    {exporting ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" />
+                    ) : (
+                      <Download className="h-3.5 w-3.5 text-emerald-400" />
+                    )}
                     Sheet XLSX
                   </button>
                   <button
@@ -1226,13 +1299,103 @@ export function MachineryView() {
                     onClick={() => void handleExportDailySheet('pdf')}
                     className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-45 whitespace-nowrap"
                   >
-                    <Download className="h-3.5 w-3.5 text-violet-400" />
+                    {exporting ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-violet-400" />
+                    ) : (
+                      <Download className="h-3.5 w-3.5 text-violet-400" />
+                    )}
                     Sheet PDF
                   </button>
                 </>
               ) : null}
             </div>
           </FilterBar>
+
+          <SavedFilterBar
+            module="machinery"
+            currentConfig={{
+              tab: activeTab,
+              search: search.trim() || undefined,
+              company: companyFilter !== 'all' ? companyFilter : undefined,
+              status: statusFilter as
+                | 'all'
+                | 'working'
+                | 'not_working'
+                | 'maintenance'
+                | 'standby',
+              registrySearch: registrySearch.trim() || undefined,
+              registryCompany:
+                registryCompanyFilter !== 'all' ? registryCompanyFilter : undefined,
+              weeklyCompany:
+                weeklyCompanyFilter !== 'all' ? weeklyCompanyFilter : undefined,
+              weeklyMachine:
+                weeklyMachineFilter !== 'all' ? weeklyMachineFilter : undefined,
+              dateMode: 'fixed',
+              fixedDate: operationalDate,
+            }}
+            hasActiveFilters={
+              Boolean(search.trim()) ||
+              companyFilter !== 'all' ||
+              statusFilter !== 'all' ||
+              Boolean(registrySearch.trim()) ||
+              registryCompanyFilter !== 'all' ||
+              weeklyCompanyFilter !== 'all' ||
+              weeklyMachineFilter !== 'all'
+            }
+            onApplyFilter={(cfg) => {
+              if (cfg.tab === 'daily' || cfg.tab === 'weekly' || cfg.tab === 'registry') {
+                setTab(cfg.tab);
+              }
+              setSearch(typeof cfg.search === 'string' ? cfg.search : '');
+              setCompanyFilter(
+                typeof cfg.company === 'string' && cfg.company ? cfg.company : 'all'
+              );
+              setStatusFilter(
+                cfg.status === 'working' ||
+                  cfg.status === 'not_working' ||
+                  cfg.status === 'maintenance' ||
+                  cfg.status === 'standby'
+                  ? cfg.status
+                  : 'all'
+              );
+              setRegistrySearch(
+                typeof cfg.registrySearch === 'string' ? cfg.registrySearch : ''
+              );
+              setRegistryCompanyFilter(
+                typeof cfg.registryCompany === 'string' && cfg.registryCompany
+                  ? cfg.registryCompany
+                  : 'all'
+              );
+              setWeeklyCompanyFilter(
+                typeof cfg.weeklyCompany === 'string' && cfg.weeklyCompany
+                  ? cfg.weeklyCompany
+                  : 'all'
+              );
+              setWeeklyMachineFilter(
+                typeof cfg.weeklyMachine === 'string' && cfg.weeklyMachine
+                  ? cfg.weeklyMachine
+                  : 'all'
+              );
+              if (cfg.dateMode === 'today') {
+                setOperationalDate(getDamascusToday());
+              } else if (
+                cfg.dateMode === 'fixed' &&
+                typeof cfg.fixedDate === 'string' &&
+                isValidDateString(cfg.fixedDate)
+              ) {
+                setOperationalDate(cfg.fixedDate);
+              }
+            }}
+            onResetFilters={() => {
+              setSearch('');
+              setCompanyFilter('all');
+              setStatusFilter('all');
+              setRegistrySearch('');
+              setRegistryCompanyFilter('all');
+              setWeeklyCompanyFilter('all');
+              setWeeklyMachineFilter('all');
+            }}
+          />
 
           {groupedDailySections.length === 0 ? (
             <EmptyState
@@ -1709,11 +1872,16 @@ export function MachineryView() {
                             <td className="px-3 py-2.5 text-right">
                               <button
                                 type="button"
+                                disabled={issuingTimesheetId !== null}
                                 onClick={() => void handleGenerateTimesheet(row.machineryId)}
-                                className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#161920] px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
+                                className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#161920] px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-50 whitespace-nowrap"
                               >
-                                <FileSpreadsheet className="h-3 w-3 text-violet-400" />
-                                Issue
+                                {issuingTimesheetId === row.machineryId ? (
+                                  <Loader2 className="h-3 w-3 animate-spin text-violet-400" />
+                                ) : (
+                                  <FileSpreadsheet className="h-3 w-3 text-violet-400" />
+                                )}
+                                {issuingTimesheetId === row.machineryId ? 'Issuing...' : 'Issue'}
                               </button>
                             </td>
                           ) : null}
@@ -1816,18 +1984,28 @@ export function MachineryView() {
                             <>
                               <button
                                 type="button"
+                                disabled={downloadingTsKey !== null}
                                 onClick={() => void handleDownloadTimesheet(t, 'xlsx')}
-                                className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2 py-1 text-xs font-medium text-zinc-200 hover:bg-white/[0.06]"
+                                className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2 py-1 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-50"
                               >
-                                <Download className="h-3 w-3" />
+                                {downloadingTsKey === `${t._id}:xlsx` ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <Download className="h-3 w-3" />
+                                )}
                                 XLSX
                               </button>
                               <button
                                 type="button"
+                                disabled={downloadingTsKey !== null}
                                 onClick={() => void handleDownloadTimesheet(t, 'pdf')}
-                                className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2 py-1 text-xs font-medium text-zinc-200 hover:bg-white/[0.06]"
+                                className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2 py-1 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-50"
                               >
-                                <Download className="h-3 w-3" />
+                                {downloadingTsKey === `${t._id}:pdf` ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <Download className="h-3 w-3" />
+                                )}
                                 PDF
                               </button>
                             </>
@@ -1958,7 +2136,11 @@ export function MachineryView() {
               onClick={() => batchSaveMutation.mutate()}
               className="inline-flex h-8 items-center gap-1.5 rounded-md bg-violet-600 px-3.5 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
             >
-              <Save className="h-3.5 w-3.5" />
+              {batchSaveMutation.isPending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Save className="h-3.5 w-3.5" />
+              )}
               {batchSaveMutation.isPending
                 ? 'Saving...'
                 : `Save Changes (${draftEditIds.length})`}
@@ -2117,8 +2299,9 @@ export function MachineryView() {
             <button
               type="submit"
               disabled={savingMachine}
-              className="rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
             >
+              {savingMachine ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
               {savingMachine
                 ? 'Saving...'
                 : editingMachine
@@ -2290,8 +2473,9 @@ export function MachineryView() {
             <button
               type="submit"
               disabled={savingDaily}
-              className="rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
             >
+              {savingDaily ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
               {savingDaily ? 'Saving...' : 'Save Row'}
             </button>
           </div>
@@ -2324,19 +2508,28 @@ export function MachineryView() {
                 {canReviewTimesheets && previewTs.status === 'generated' ? (
                   <button
                     type="button"
-                    onClick={() => handleUpdateTimesheetStatus(previewTs, 'reviewed')}
-                    className="rounded border border-white/[0.08] bg-[#161920] px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-white/[0.06]"
+                    disabled={updatingTsStatus !== null}
+                    onClick={() => void handleUpdateTimesheetStatus(previewTs, 'reviewed')}
+                    className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-50"
                   >
+                    {updatingTsStatus === 'reviewed' ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : null}
                     Mark Reviewed
                   </button>
                 ) : null}
                 {canReviewTimesheets && previewTs.status !== 'approved' ? (
                   <button
                     type="button"
-                    onClick={() => handleUpdateTimesheetStatus(previewTs, 'approved')}
-                    className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-500"
+                    disabled={updatingTsStatus !== null}
+                    onClick={() => void handleUpdateTimesheetStatus(previewTs, 'approved')}
+                    className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
                   >
-                    <CheckCircle2 className="h-3 w-3" />
+                    {updatingTsStatus === 'approved' ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="h-3 w-3" />
+                    )}
                     Approve &amp; Lock
                   </button>
                 ) : null}
@@ -2344,18 +2537,28 @@ export function MachineryView() {
                   <>
                     <button
                       type="button"
+                      disabled={downloadingTsKey !== null}
                       onClick={() => void handleDownloadTimesheet(previewTs, 'xlsx')}
-                      className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-white/[0.06]"
+                      className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-50"
                     >
-                      <Download className="h-3 w-3" />
+                      {downloadingTsKey === `${previewTs._id}:xlsx` ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Download className="h-3 w-3" />
+                      )}
                       Excel
                     </button>
                     <button
                       type="button"
+                      disabled={downloadingTsKey !== null}
                       onClick={() => void handleDownloadTimesheet(previewTs, 'pdf')}
-                      className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-white/[0.06]"
+                      className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-50"
                     >
-                      <Download className="h-3 w-3" />
+                      {downloadingTsKey === `${previewTs._id}:pdf` ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Download className="h-3 w-3" />
+                      )}
                       PDF
                     </button>
                   </>
@@ -2438,54 +2641,67 @@ export function MachineryView() {
       {/* Delete Machine Confirmation */}
       <ConfirmationDialog
         open={Boolean(deleteMachineTarget)}
-        onClose={() => setDeleteMachineTarget(null)}
+        onClose={() => !deletingMachine && setDeleteMachineTarget(null)}
         title={`Remove ${deleteMachineTarget?.name || 'Machinery'}?`}
         whatWillHappen="Permanently removes this machinery record from the registry if it has zero historical daily logs."
         affectedRecords={`${deleteMachineTarget?.machineryCode} · ${deleteMachineTarget?.name}`}
         reversible={false}
         confirmLabel="Remove Machinery"
+        loading={deletingMachine}
         onConfirm={async () => {
-          if (!deleteMachineTarget) return;
-          const res = await apiFetch(`/api/machinery/${deleteMachineTarget._id}`, {
-            method: 'DELETE',
-          });
-          setDeleteMachineTarget(null);
-          if (!res.ok) {
-            notify({ type: 'error', title: 'Cannot remove machinery', message: res.error });
-            return;
+          if (!deleteMachineTarget || deletingMachine) return;
+          setDeletingMachine(true);
+          try {
+            const res = await apiFetch(`/api/machinery/${deleteMachineTarget._id}`, {
+              method: 'DELETE',
+            });
+            setDeleteMachineTarget(null);
+            if (!res.ok) {
+              notify({ type: 'error', title: 'Cannot remove machinery', message: res.error });
+              return;
+            }
+            notify({ type: 'success', title: 'Machinery removed' });
+            await invalidateMachineryQueries();
+          } finally {
+            setDeletingMachine(false);
           }
-          notify({ type: 'success', title: 'Machinery removed' });
-          invalidateMachineryQueries();
         }}
       />
 
       {/* Delete Daily Machinery Log Confirmation */}
       <ConfirmationDialog
         open={Boolean(deleteDailyTarget)}
-        onClose={() => setDeleteDailyTarget(null)}
+        onClose={() => !deletingDaily && setDeleteDailyTarget(null)}
         title="Delete Daily Machinery Log?"
         whatWillHappen="Removes this daily machinery working-hours entry for the selected operational date."
         affectedRecords={`${deleteDailyTarget?.machineryNameSnapshot || deleteDailyTarget?.machinery?.name || 'Machine'} (${operationalDate})`}
         reversible={false}
         confirmLabel="Delete Daily Log"
+        loading={deletingDaily}
         onConfirm={async () => {
-          if (!deleteDailyTarget) return;
-          const res = await apiFetch(`/api/machinery/daily/${deleteDailyTarget._id}`, {
-            method: 'DELETE',
-          });
-          setDeleteDailyTarget(null);
-          if (!res.ok) {
-            notify({ type: 'error', title: 'Delete failed', message: res.error });
-            return;
+          if (!deleteDailyTarget || deletingDaily) return;
+          setDeletingDaily(true);
+          try {
+            const targetId = deleteDailyTarget._id;
+            const res = await apiFetch(`/api/machinery/daily/${targetId}`, {
+              method: 'DELETE',
+            });
+            setDeleteDailyTarget(null);
+            if (!res.ok) {
+              notify({ type: 'error', title: 'Delete failed', message: res.error });
+              return;
+            }
+            setDraftEdits((prev) => {
+              const next = { ...prev };
+              delete next[targetId];
+              persistDraftToIdb(next);
+              return next;
+            });
+            notify({ type: 'success', title: 'Daily machinery record deleted' });
+            await invalidateMachineryQueries();
+          } finally {
+            setDeletingDaily(false);
           }
-          setDraftEdits((prev) => {
-            const next = { ...prev };
-            delete next[deleteDailyTarget._id];
-            persistDraftToIdb(next);
-            return next;
-          });
-          notify({ type: 'success', title: 'Daily machinery record deleted' });
-          invalidateMachineryQueries();
         }}
       />
     </div>

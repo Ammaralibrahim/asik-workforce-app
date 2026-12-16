@@ -53,6 +53,8 @@ ActivityLogSchema.index({ timestamp: -1 });
 ActivityLogSchema.index({ operationalDate: 1, timestamp: -1 });
 ActivityLogSchema.index({ module: 1, timestamp: -1 });
 ActivityLogSchema.index({ actorId: 1, timestamp: -1 });
+ActivityLogSchema.index({ actionType: 1, timestamp: -1 });
+ActivityLogSchema.index({ roleName: 1, timestamp: -1 });
 
 async function blockMutation(): Promise<void> {
   throw new Error('Audit logs are immutable and cannot be modified or deleted.');

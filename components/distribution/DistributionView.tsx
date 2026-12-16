@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
   DndContext,
@@ -24,9 +25,11 @@ import {
   CheckCircle2,
   AlertTriangle,
   ClipboardPaste,
+  Loader2,
 } from 'lucide-react';
 import { useAppStore } from '@/stores/app-store';
 import { apiFetch, throwApiError } from '@/lib/client-api';
+import { CACHE_POLICY } from '@/lib/cache-policy';
 import { cn } from '@/lib/utils';
 import { PageHeader, StatCard } from '@/components/ui/PagePrimitives';
 import {
@@ -36,9 +39,18 @@ import {
   SearchInput,
 } from '@/components/ui/DataStates';
 import { ConfirmationDialog, FormDialog } from '@/components/ui/Dialogs';
-import { PasteWorkersToGroupDialog } from '@/components/distribution/PasteWorkersToGroupDialog';
 import { AccessDeniedState } from '@/components/ui/PermissionGate';
+import { SavedFilterBar } from '@/components/filters/SavedFilterBar';
 import { usePermissions } from '@/hooks/use-permissions';
+import { getDamascusToday, isValidDateString } from '@/lib/timezone';
+
+const PasteWorkersToGroupDialog = dynamic(
+  () =>
+    import('@/components/distribution/PasteWorkersToGroupDialog').then(
+      (m) => m.PasteWorkersToGroupDialog
+    ),
+  { ssr: false }
+);
 
 interface DistWorker {
   _id: string;
@@ -226,10 +238,22 @@ export function DistributionView() {
   const canView = can('workforce.distribution.view');
   const canManage = can('workforce.distribution.manage');
 
+  const setOperationalDate = useAppStore((s) => s.setOperationalDate);
   const [search, setSearch] = useState('');
   const [selectedUndistributed, setSelectedUndistributed] = useState<string[]>([]);
   const [bulkTargetGroupId, setBulkTargetGroupId] = useState('');
   const [activeDragWorker, setActiveDragWorker] = useState<DistWorker | null>(null);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const urlDate = params.get('date');
+    const urlSearch = params.get('search');
+    if (urlDate && isValidDateString(urlDate)) {
+      setOperationalDate(urlDate);
+    }
+    if (urlSearch) setSearch(urlSearch);
+  }, [setOperationalDate]);
 
   // Simplified Create Group Modal (only responsiblePerson required; Edit also supports optional name)
   const [groupModalOpen, setGroupModalOpen] = useState(false);
@@ -243,6 +267,10 @@ export function DistributionView() {
   const [bulkRemoveGroupTarget, setBulkRemoveGroupTarget] = useState<DistGroup | null>(
     null
   );
+  const [savingGroup, setSavingGroup] = useState(false);
+  const [deletingGroup, setDeletingGroup] = useState(false);
+  const [bulkAssigning, setBulkAssigning] = useState(false);
+  const [bulkRemoving, setBulkRemoving] = useState(false);
 
   // Paste list into group modal
   const [pasteModalOpen, setPasteModalOpen] = useState(false);
@@ -266,6 +294,7 @@ export function DistributionView() {
     },
     enabled: canView,
     placeholderData: keepPreviousData,
+    ...CACHE_POLICY.realtimeOperational,
   });
 
   const data = distQuery.data ?? null;
@@ -293,113 +322,134 @@ export function DistributionView() {
   };
 
   const handleBulkAssign = async () => {
-    if (selectedUndistributed.length === 0 || !bulkTargetGroupId) return;
+    if (selectedUndistributed.length === 0 || !bulkTargetGroupId || bulkAssigning) return;
+    setBulkAssigning(true);
     setSyncStatus('saving');
-    const res = await apiFetch<{ assignedCount: number }>('/api/distribution/bulk', {
-      method: 'POST',
-      body: JSON.stringify({
-        operationalDate,
-        workerIds: selectedUndistributed,
-        groupId: bulkTargetGroupId,
-      }),
-    });
-    if (!res.ok) {
-      setSyncStatus('save_failed');
-      notify({ type: 'error', title: 'Bulk assignment failed', message: res.error });
-      return;
+    try {
+      const res = await apiFetch<{ assignedCount: number }>('/api/distribution/bulk', {
+        method: 'POST',
+        body: JSON.stringify({
+          operationalDate,
+          workerIds: selectedUndistributed,
+          groupId: bulkTargetGroupId,
+        }),
+      });
+      if (!res.ok) {
+        setSyncStatus('save_failed');
+        notify({ type: 'error', title: 'Bulk assignment failed', message: res.error });
+        return;
+      }
+      setSyncStatus('saved');
+      notify({
+        type: 'success',
+        title: 'Workers assigned',
+        message: `${res.data?.assignedCount || 0} worker(s) distributed.`,
+      });
+      setSelectedUndistributed([]);
+      setBulkTargetGroupId('');
+      invalidateDistributionRelated();
+    } finally {
+      setBulkAssigning(false);
     }
-    setSyncStatus('saved');
-    notify({
-      type: 'success',
-      title: 'Workers assigned',
-      message: `${res.data?.assignedCount || 0} worker(s) distributed.`,
-    });
-    setSelectedUndistributed([]);
-    setBulkTargetGroupId('');
-    invalidateDistributionRelated();
   };
 
   const handleBulkRemoveFromGroup = async () => {
-    if (!bulkRemoveGroupTarget) return;
+    if (!bulkRemoveGroupTarget || bulkRemoving) return;
     const workerIds = bulkRemoveGroupTarget.workers.map((w) => w._id);
     if (workerIds.length === 0) {
       setBulkRemoveGroupTarget(null);
       return;
     }
-    const res = await apiFetch('/api/distribution/bulk', {
-      method: 'POST',
-      body: JSON.stringify({
-        operationalDate,
-        workerIds,
-        groupId: null,
-      }),
-    });
-    setBulkRemoveGroupTarget(null);
-    if (!res.ok) {
-      notify({ type: 'error', title: 'Bulk removal failed', message: res.error });
-      return;
+    setBulkRemoving(true);
+    try {
+      const res = await apiFetch('/api/distribution/bulk', {
+        method: 'POST',
+        body: JSON.stringify({
+          operationalDate,
+          workerIds,
+          groupId: null,
+        }),
+      });
+      setBulkRemoveGroupTarget(null);
+      if (!res.ok) {
+        notify({ type: 'error', title: 'Bulk removal failed', message: res.error });
+        return;
+      }
+      notify({
+        type: 'success',
+        title: 'Workers returned to undistributed pool',
+      });
+      invalidateDistributionRelated();
+    } finally {
+      setBulkRemoving(false);
     }
-    notify({
-      type: 'success',
-      title: 'Workers returned to undistributed pool',
-    });
-    invalidateDistributionRelated();
   };
 
   const handleSaveGroup = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = editingGroup
-      ? await apiFetch(`/api/distribution/groups/${editingGroup._id}`, {
-          method: 'PATCH',
-          body: JSON.stringify({
-            name: groupName.trim() || responsiblePerson.trim(),
-            responsiblePerson: responsiblePerson.trim(),
-            notes: groupNotes,
-          }),
-        })
-      : await apiFetch('/api/distribution/groups', {
-          method: 'POST',
-          body: JSON.stringify({
-            operationalDate,
-            responsiblePerson: responsiblePerson.trim(),
-            notes: groupNotes,
-          }),
-        });
+    if (savingGroup) return;
+    setSavingGroup(true);
+    try {
+      const res = editingGroup
+        ? await apiFetch(`/api/distribution/groups/${editingGroup._id}`, {
+            method: 'PATCH',
+            body: JSON.stringify({
+              name: groupName.trim() || responsiblePerson.trim(),
+              responsiblePerson: responsiblePerson.trim(),
+              notes: groupNotes,
+            }),
+          })
+        : await apiFetch('/api/distribution/groups', {
+            method: 'POST',
+            body: JSON.stringify({
+              operationalDate,
+              responsiblePerson: responsiblePerson.trim(),
+              notes: groupNotes,
+            }),
+          });
 
-    if (!res.ok) {
-      notify({ type: 'error', title: 'Could not save group', message: res.error });
-      return;
+      if (!res.ok) {
+        notify({ type: 'error', title: 'Could not save group', message: res.error });
+        return;
+      }
+
+      notify({
+        type: 'success',
+        title: editingGroup ? 'Group updated' : 'Group created',
+        message: responsiblePerson.trim(),
+      });
+      setGroupModalOpen(false);
+      invalidateDistributionRelated();
+    } finally {
+      setSavingGroup(false);
     }
-
-    notify({
-      type: 'success',
-      title: editingGroup ? 'Group updated' : 'Group created',
-      message: responsiblePerson.trim(),
-    });
-    setGroupModalOpen(false);
-    invalidateDistributionRelated();
   };
 
   const handleDeleteGroup = async () => {
-    if (!deleteGroupTarget) return;
-    const res = await apiFetch<{ returnedToUndistributedCount: number }>(
-      `/api/distribution/groups/${deleteGroupTarget._id}`,
-      { method: 'DELETE' }
-    );
-    setDeleteGroupTarget(null);
-    if (!res.ok) {
-      notify({ type: 'error', title: 'Could not delete group', message: res.error });
-      return;
+    if (!deleteGroupTarget || deletingGroup) return;
+    setDeletingGroup(true);
+    try {
+      const res = await apiFetch<{ returnedToUndistributedCount: number }>(
+        `/api/distribution/groups/${deleteGroupTarget._id}`,
+        { method: 'DELETE' }
+      );
+      setDeleteGroupTarget(null);
+      if (!res.ok) {
+        notify({ type: 'error', title: 'Could not delete group', message: res.error });
+        return;
+      }
+      notify({
+        type: 'success',
+        title: 'Distribution group removed',
+        message:
+          res.data && res.data.returnedToUndistributedCount > 0
+            ? `${res.data.returnedToUndistributedCount} worker(s) returned to Undistributed list.`
+            : undefined,
+      });
+      invalidateDistributionRelated();
+    } finally {
+      setDeletingGroup(false);
     }
-    notify({
-      type: 'success',
-      title: 'Distribution group removed',
-      message:
-        res.data && res.data.returnedToUndistributedCount > 0
-          ? `${res.data.returnedToUndistributedCount} worker(s) returned to Undistributed list.`
-          : undefined,
-    });
-    invalidateDistributionRelated();
   };
 
   const handleDragStart = (event: DragStartEvent) => {
@@ -523,6 +573,13 @@ export function DistributionView() {
         />
       ) : data ? (
         <>
+          {distQuery.isError ? (
+            <ErrorState
+              title="Background refresh delayed"
+              error={distQuery.error}
+              onRetry={() => distQuery.refetch()}
+            />
+          ) : null}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <StatCard label="Present Workers" value={data.summary.presentCount} />
             <StatCard label="Distributed" value={data.summary.distributedCount} />
@@ -562,6 +619,29 @@ export function DistributionView() {
               className="w-full sm:w-64"
             />
           </div>
+
+          <SavedFilterBar
+            module="distribution"
+            currentConfig={{
+              search: search.trim() || undefined,
+              dateMode: 'fixed',
+              fixedDate: operationalDate,
+            }}
+            hasActiveFilters={Boolean(search.trim())}
+            onApplyFilter={(cfg) => {
+              setSearch(typeof cfg.search === 'string' ? cfg.search : '');
+              if (cfg.dateMode === 'today') {
+                setOperationalDate(getDamascusToday());
+              } else if (
+                cfg.dateMode === 'fixed' &&
+                typeof cfg.fixedDate === 'string' &&
+                isValidDateString(cfg.fixedDate)
+              ) {
+                setOperationalDate(cfg.fixedDate);
+              }
+            }}
+            onResetFilters={() => setSearch('')}
+          />
 
           {data.summary.presentCount === 0 ? (
             <EmptyState
@@ -630,11 +710,12 @@ export function DistributionView() {
                       </select>
                       <button
                         type="button"
-                        disabled={!bulkTargetGroupId}
+                        disabled={!bulkTargetGroupId || bulkAssigning}
                         onClick={handleBulkAssign}
-                        className="rounded bg-violet-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded bg-violet-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
                       >
-                        Assign
+                        {bulkAssigning ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
+                        {bulkAssigning ? 'Assigning...' : 'Assign'}
                       </button>
                     </div>
                   ) : null}
@@ -887,9 +968,11 @@ export function DistributionView() {
             </button>
             <button
               type="submit"
-              className="rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500"
+              disabled={savingGroup}
+              className="inline-flex items-center gap-1.5 rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
             >
-              {editingGroup ? 'Save Group' : 'Create Group'}
+              {savingGroup ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+              {savingGroup ? 'Saving...' : editingGroup ? 'Save Group' : 'Create Group'}
             </button>
           </div>
         </form>
@@ -897,8 +980,9 @@ export function DistributionView() {
 
       <ConfirmationDialog
         open={Boolean(deleteGroupTarget)}
-        onClose={() => setDeleteGroupTarget(null)}
+        onClose={() => !deletingGroup && setDeleteGroupTarget(null)}
         onConfirm={handleDeleteGroup}
+        loading={deletingGroup}
         title="Confirm Group Removal"
         whatWillHappen="Deletes this daily group. Worker records and attendance are NOT deleted; any assigned workers will return to the Undistributed pool."
         affectedRecords={
@@ -912,8 +996,9 @@ export function DistributionView() {
 
       <ConfirmationDialog
         open={Boolean(bulkRemoveGroupTarget)}
-        onClose={() => setBulkRemoveGroupTarget(null)}
+        onClose={() => !bulkRemoving && setBulkRemoveGroupTarget(null)}
         onConfirm={handleBulkRemoveFromGroup}
+        loading={bulkRemoving}
         title="Confirm Bulk Unassignment"
         whatWillHappen="Unassigns every worker from this group and returns them to the Undistributed pool for reassignment."
         affectedRecords={

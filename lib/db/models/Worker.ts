@@ -40,6 +40,7 @@ const WorkerSchema = new Schema<IWorker>(
 );
 
 WorkerSchema.index({ arabicName: 'text', englishName: 'text', workerCode: 'text' });
+WorkerSchema.index({ status: 1, mergedIntoId: 1, arabicName: 1 });
 
 export const WorkerModel: Model<IWorker> =
   mongoose.models.Worker || mongoose.model<IWorker>('Worker', WorkerSchema);

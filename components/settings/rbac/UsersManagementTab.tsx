@@ -9,6 +9,7 @@ import {
   Edit3,
   Eye,
   KeyRound,
+  Loader2,
   Lock,
   Plus,
   Shield,
@@ -19,6 +20,7 @@ import {
   UserX,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { CACHE_POLICY } from '@/lib/cache-policy';
 import { useAppStore } from '@/stores/app-store';
 import { usePermissions } from '@/hooks/use-permissions';
 import { apiFetch, throwApiError } from '@/lib/client-api';
@@ -143,6 +145,7 @@ export function UsersManagementTab() {
       if (!res.ok || !res.data) return [];
       return res.data.roles;
     },
+    ...CACHE_POLICY.referenceCatalog,
     placeholderData: keepPreviousData,
   });
 
@@ -165,6 +168,7 @@ export function UsersManagementTab() {
       }
       return res.data;
     },
+    ...CACHE_POLICY.realtimeOperational,
     placeholderData: keepPreviousData,
   });
 
@@ -511,6 +515,13 @@ export function UsersManagementTab() {
 
   return (
     <div className="space-y-4">
+      {usersQuery.isError && usersQuery.data ? (
+        <ErrorState
+          title="Background refresh delayed"
+          error={usersQuery.error}
+          onRetry={() => void usersQuery.refetch()}
+        />
+      ) : null}
       {/* Filter & Actions Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#111318] p-3.5">
         <div className="flex flex-1 flex-wrap items-center gap-2.5">
@@ -926,8 +937,9 @@ export function UsersManagementTab() {
             <button
               type="submit"
               disabled={creating}
-              className="h-9 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
             >
+              {creating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
               {creating ? 'Creating...' : 'Create User'}
             </button>
           </div>
@@ -985,8 +997,9 @@ export function UsersManagementTab() {
             <button
               type="submit"
               disabled={savingEdit}
-              className="h-9 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
             >
+              {savingEdit ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
               {savingEdit ? 'Saving...' : 'Save Changes'}
             </button>
           </div>
@@ -1038,8 +1051,9 @@ export function UsersManagementTab() {
             <button
               type="submit"
               disabled={savingRole}
-              className="h-9 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
             >
+              {savingRole ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
               {savingRole ? 'Applying...' : 'Apply Role'}
             </button>
           </div>
@@ -1124,8 +1138,9 @@ export function UsersManagementTab() {
               <button
                 type="submit"
                 disabled={resetting}
-                className="h-9 rounded-md bg-amber-600 px-4 text-xs font-medium text-white hover:bg-amber-500 disabled:opacity-50"
+                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-amber-600 px-4 text-xs font-medium text-white hover:bg-amber-500 disabled:opacity-50"
               >
+                {resetting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                 {resetting ? 'Generating...' : 'Reset & Revoke Sessions'}
               </button>
             </div>
@@ -1209,12 +1224,13 @@ export function UsersManagementTab() {
                 disabled={savingStatus}
                 onClick={() => void handleConfirmStatusChange()}
                 className={cn(
-                  'h-9 rounded-md px-4 text-xs font-medium text-white disabled:opacity-50',
+                  'inline-flex h-9 items-center gap-1.5 rounded-md px-4 text-xs font-medium text-white disabled:opacity-50',
                   statusTarget.nextStatus === 'active'
                     ? 'bg-emerald-600 hover:bg-emerald-500'
                     : 'bg-rose-600 hover:bg-rose-500'
                 )}
               >
+                {savingStatus ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                 {savingStatus
                   ? 'Updating...'
                   : statusTarget.nextStatus === 'active'
@@ -1507,8 +1523,9 @@ export function UsersManagementTab() {
                         type="button"
                         disabled={savingOverrides || changedOverrides.length === 0}
                         onClick={handleSaveOverridesClick}
-                        className="h-9 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
+                        className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
                       >
+                        {savingOverrides ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                         {savingOverrides
                           ? 'Applying...'
                           : `Save Overrides (${changedOverrides.length})`}

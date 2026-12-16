@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Types } from 'mongoose';
-import { connectToDatabase } from '@/lib/db/mongoose';
+import {
+  connectToDatabase,
+  isTransientDatabaseError,
+  withDatabaseRetry,
+} from '@/lib/db/mongoose';
 import { RoleModel, type IRole } from '@/lib/db/models/Role';
 import { UserModel, type UserAccountStatus } from '@/lib/db/models/User';
 import { UserPermissionOverrideModel } from '@/lib/db/models/UserPermissionOverride';
@@ -14,6 +18,7 @@ import {
   computeEffectivePermissions,
   type ComputedPermissionsResult,
 } from '@/lib/rbac/policy';
+import { logStructured } from '@/lib/logger';
 import type { EffectivePermissionEntryDTO, UserSession } from '@/types/domain';
 
 export interface ResolvedAuthContext {
@@ -93,21 +98,34 @@ export async function getEffectivePermissions(
 
   await ensureRbacInitialized();
 
-  let user = await UserModel.findById(userId)
-    .select('_id email name role roleId isActive status authorizationVersion sessionVersion mustResetPassword')
-    .lean();
+  let user = await withDatabaseRetry(() =>
+    UserModel.findById(userId)
+      .select(
+        '_id email name role roleId isActive status authorizationVersion sessionVersion mustResetPassword'
+      )
+      .lean()
+  );
 
   if (!user) return null;
 
   if (!user.roleId) {
     await ensureRbacInitialized();
-    user = await UserModel.findById(userId)
-      .select('_id email name role roleId isActive status authorizationVersion sessionVersion mustResetPassword')
-      .lean();
+    user = await withDatabaseRetry(() =>
+      UserModel.findById(userId)
+        .select(
+          '_id email name role roleId isActive status authorizationVersion sessionVersion mustResetPassword'
+        )
+        .lean()
+    );
     if (!user || !user.roleId) return null;
   }
 
-  const role = await RoleModel.findById(user.roleId).lean();
+  const roleIdRef = user.roleId;
+  const role = await withDatabaseRetry(() =>
+    RoleModel.findById(roleIdRef)
+      .select('_id slug name permissions isActive updatedAt')
+      .lean()
+  );
   if (!role) return null;
 
   const status: UserAccountStatus =
@@ -132,9 +150,11 @@ export async function getEffectivePermissions(
     };
   }
 
-  const overrides = await UserPermissionOverrideModel.find({ userId })
-    .select('permission effect reason')
-    .lean();
+  const overrides = await withDatabaseRetry(() =>
+    UserPermissionOverrideModel.find({ userId })
+      .select('permission effect reason')
+      .lean()
+  );
 
   const computed = computeEffectivePermissions({
     roleSlug: role.slug,
@@ -240,60 +260,87 @@ export async function resolveAuthContext(
     };
   }
 
-  await connectToDatabase();
-  await ensureRbacInitialized();
+  let dbUser;
+  let effective;
+  try {
+    await withDatabaseRetry(async () => {
+      await connectToDatabase();
+      await ensureRbacInitialized();
+    });
 
-  const dbUser = await UserModel.findById(session.userId)
-    .select(
-      '_id email name role roleId isActive status authorizationVersion sessionVersion mustResetPassword'
-    )
-    .lean();
+    dbUser = await withDatabaseRetry(() =>
+      UserModel.findById(session.userId)
+        .select(
+          '_id email name role roleId isActive status authorizationVersion sessionVersion mustResetPassword'
+        )
+        .lean()
+    );
 
-  if (!dbUser) {
-    return {
-      errorResponse: NextResponse.json(
-        { ok: false, error: 'Session is no longer valid.', code: 'SESSION_INVALID' },
-        { status: 401, headers: NO_CACHE_HEADERS }
-      ),
-    };
+    if (!dbUser) {
+      return {
+        errorResponse: NextResponse.json(
+          { ok: false, error: 'Session is no longer valid.', code: 'SESSION_INVALID' },
+          { status: 401, headers: NO_CACHE_HEADERS }
+        ),
+      };
+    }
+
+    const status: UserAccountStatus =
+      dbUser.status ?? (dbUser.isActive === false ? 'inactive' : 'active');
+    if (status !== 'active' || !dbUser.isActive) {
+      return {
+        errorResponse: NextResponse.json(
+          {
+            ok: false,
+            error:
+              status === 'suspended'
+                ? 'Your account has been suspended. Contact a Super Admin.'
+                : 'Your account is inactive. Contact an administrator.',
+            code: status === 'suspended' ? 'ACCOUNT_SUSPENDED' : 'ACCOUNT_INACTIVE',
+          },
+          { status: 403, headers: NO_CACHE_HEADERS }
+        ),
+      };
+    }
+
+    const dbSessionVersion = dbUser.sessionVersion ?? 1;
+    if (
+      typeof session.sessionVersion === 'number' &&
+      session.sessionVersion !== dbSessionVersion
+    ) {
+      return {
+        errorResponse: NextResponse.json(
+          {
+            ok: false,
+            error: 'Your session expired due to a security or credential update. Please sign in again.',
+            code: 'SESSION_REVOKED',
+          },
+          { status: 401, headers: NO_CACHE_HEADERS }
+        ),
+      };
+    }
+
+    effective = await getEffectivePermissions(String(dbUser._id));
+  } catch (err) {
+    if (isTransientDatabaseError(err)) {
+      logStructured('warn', 'auth_context_db_unavailable', {
+        path: req.nextUrl?.pathname,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return {
+        errorResponse: NextResponse.json(
+          {
+            ok: false,
+            error: 'Database connection temporarily unavailable. Please retry.',
+            code: 'DB_TEMPORARILY_UNAVAILABLE',
+          },
+          { status: 503, headers: NO_CACHE_HEADERS }
+        ),
+      };
+    }
+    throw err;
   }
 
-  const status: UserAccountStatus =
-    dbUser.status ?? (dbUser.isActive === false ? 'inactive' : 'active');
-  if (status !== 'active' || !dbUser.isActive) {
-    return {
-      errorResponse: NextResponse.json(
-        {
-          ok: false,
-          error:
-            status === 'suspended'
-              ? 'Your account has been suspended. Contact a Super Admin.'
-              : 'Your account is inactive. Contact an administrator.',
-          code: status === 'suspended' ? 'ACCOUNT_SUSPENDED' : 'ACCOUNT_INACTIVE',
-        },
-        { status: 403, headers: NO_CACHE_HEADERS }
-      ),
-    };
-  }
-
-  const dbSessionVersion = dbUser.sessionVersion ?? 1;
-  if (
-    typeof session.sessionVersion === 'number' &&
-    session.sessionVersion !== dbSessionVersion
-  ) {
-    return {
-      errorResponse: NextResponse.json(
-        {
-          ok: false,
-          error: 'Your session expired due to a security or credential update. Please sign in again.',
-          code: 'SESSION_REVOKED',
-        },
-        { status: 401, headers: NO_CACHE_HEADERS }
-      ),
-    };
-  }
-
-  const effective = await getEffectivePermissions(String(dbUser._id));
   if (!effective) {
     return {
       errorResponse: NextResponse.json(
@@ -302,6 +349,9 @@ export async function resolveAuthContext(
       ),
     };
   }
+
+  const status: UserAccountStatus = 'active';
+  const dbSessionVersion = dbUser.sessionVersion ?? 1;
 
   const legacyRole: 'admin' | 'operator' =
     effective.roleSlug === 'super_admin' || effective.roleSlug === 'administrator'
@@ -320,6 +370,8 @@ export async function resolveAuthContext(
     authorizationVersion: effective.authorizationVersion,
     sessionVersion: dbSessionVersion,
     mustResetPassword: Boolean(dbUser.mustResetPassword),
+    authTime: session.authTime,
+    sessionExpiresAt: session.sessionExpiresAt,
   };
 
   return {
@@ -388,7 +440,9 @@ export async function bumpRoleUsersAuthorizationVersion(roleId: string): Promise
 }
 
 export async function countActiveSuperAdmins(): Promise<number> {
-  const superAdminRole: IRole | null = await RoleModel.findOne({ slug: 'super_admin' }).lean();
+  const superAdminRole: IRole | null = await RoleModel.findOne({ slug: 'super_admin' })
+    .select('_id')
+    .lean();
   if (!superAdminRole) return 0;
   return UserModel.countDocuments({
     roleId: superAdminRole._id,

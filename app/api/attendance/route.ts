@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { connectToDatabase } from '@/lib/db/mongoose';
+import { connectToDatabase, withDatabaseRetry } from '@/lib/db/mongoose';
 import { AttendanceModel } from '@/lib/db/models/Attendance';
 import { WorkerModel } from '@/lib/db/models/Worker';
 import { DistributionAssignmentModel } from '@/lib/db/models/Distribution';
@@ -7,12 +7,13 @@ import { requirePermission } from '@/lib/rbac/engine';
 import { attendanceCreateSchema } from '@/lib/validation/schemas';
 import { getDamascusToday, isValidDateString } from '@/lib/timezone';
 import { recordActivityLog } from '@/lib/audit';
-import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
+import { apiError, apiSuccess, handleRouteError, withTimedRoute } from '@/lib/api-helpers';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
-  try {
+  return withTimedRoute(req, 'GET /api/attendance', async () => {
+    try {
     const resolved = await requirePermission(req, [
       'workforce.attendance.view',
       'workforce.distribution.view',
@@ -30,18 +31,20 @@ export async function GET(req: NextRequest) {
     const statusFilter = searchParams.get('status')?.trim();
     const search = searchParams.get('search')?.trim().toLowerCase();
 
-    const [records, distributedAssignments] = await Promise.all([
-      AttendanceModel.find({ operationalDate: date })
-        .populate(
-          'workerId',
-          'workerCode arabicName englishName category status aliases phone'
-        )
-        .sort({ createdAt: -1 })
-        .lean(),
-      DistributionAssignmentModel.find({ operationalDate: date })
-        .populate('groupId', 'name responsiblePerson')
-        .lean(),
-    ]);
+    const [records, distributedAssignments] = await withDatabaseRetry(() =>
+      Promise.all([
+        AttendanceModel.find({ operationalDate: date })
+          .populate(
+            'workerId',
+            'workerCode arabicName englishName category status aliases phone'
+          )
+          .sort({ createdAt: -1 })
+          .lean(),
+        DistributionAssignmentModel.find({ operationalDate: date })
+          .populate('groupId', 'name responsiblePerson')
+          .lean(),
+      ])
+    );
 
     const distMap = new Map(
       distributedAssignments.map((d) => [String(d.workerId), d])
@@ -122,13 +125,15 @@ export async function GET(req: NextRequest) {
       records: enriched,
       summary,
     });
-  } catch (err) {
-    return handleRouteError(err, 'GET /api/attendance');
-  }
+    } catch (err) {
+      return handleRouteError(err, 'GET /api/attendance');
+    }
+  });
 }
 
 export async function POST(req: NextRequest) {
-  try {
+  return withTimedRoute(req, 'POST /api/attendance', async () => {
+    try {
     const resolved = await requirePermission(req, 'workforce.attendance.create');
     if ('errorResponse' in resolved) return resolved.errorResponse;
     const { auth } = resolved;
@@ -193,7 +198,8 @@ export async function POST(req: NextRequest) {
       },
       201
     );
-  } catch (err) {
-    return handleRouteError(err, 'POST /api/attendance');
-  }
+    } catch (err) {
+      return handleRouteError(err, 'POST /api/attendance');
+    }
+  });
 }

@@ -41,6 +41,7 @@ const AttendanceSchema = new Schema<IAttendance>(
 
 // Enforces strictly one attendance record per worker per operational date
 AttendanceSchema.index({ operationalDate: 1, workerId: 1 }, { unique: true });
+AttendanceSchema.index({ operationalDate: 1, status: 1 });
 
 export const AttendanceModel: Model<IAttendance> =
   mongoose.models.Attendance || mongoose.model<IAttendance>('Attendance', AttendanceSchema);

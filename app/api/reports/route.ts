@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { connectToDatabase } from '@/lib/db/mongoose';
+import { connectToDatabase, withDatabaseRetry } from '@/lib/db/mongoose';
 import { GeneratedReportModel } from '@/lib/db/models/GeneratedReport';
 import { requirePermission, resolveAuthContext } from '@/lib/rbac/engine';
 import { operationalDateSchema } from '@/lib/validation/schemas';
@@ -8,7 +8,7 @@ import { buildReportDataset } from '@/lib/reports/report-builder';
 import { renderDatasetToPdfBuffer } from '@/lib/reports/arabic-pdf';
 import { renderDatasetToExcelBuffer } from '@/lib/reports/excel-generator';
 import { recordActivityLog } from '@/lib/audit';
-import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
+import { apiError, apiSuccess, handleRouteError, withTimedRoute } from '@/lib/api-helpers';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,31 +37,36 @@ const generateReportSchema = z.object({
 });
 
 export async function GET(req: NextRequest) {
-  try {
-    const resolved = await requirePermission(req, [
-      'reports.center.view',
-      'reports.center.preview',
-      'reports.center.generate',
-    ]);
-    if ('errorResponse' in resolved) return resolved.errorResponse;
+  return withTimedRoute(req, 'GET /api/reports', async () => {
+    try {
+      const resolved = await requirePermission(req, [
+        'reports.center.view',
+        'reports.center.preview',
+        'reports.center.generate',
+      ]);
+      if ('errorResponse' in resolved) return resolved.errorResponse;
 
-    await connectToDatabase();
-    const reports = await GeneratedReportModel.find()
-      .select(
-        '_id reportType title format operationalDate dateRangeEnd fileName mimeType recordCount generatedByName createdAt'
-      )
-      .sort({ createdAt: -1 })
-      .limit(100)
-      .lean();
+      await connectToDatabase();
+      const reports = await withDatabaseRetry(() =>
+        GeneratedReportModel.find()
+          .select(
+            '_id reportType title format operationalDate dateRangeEnd fileName mimeType recordCount generatedByName createdAt'
+          )
+          .sort({ createdAt: -1 })
+          .limit(100)
+          .lean()
+      );
 
-    return apiSuccess({ reports });
-  } catch (err) {
-    return handleRouteError(err, 'GET /api/reports');
-  }
+      return apiSuccess({ reports });
+    } catch (err) {
+      return handleRouteError(err, 'GET /api/reports');
+    }
+  });
 }
 
 export async function POST(req: NextRequest) {
-  try {
+  return withTimedRoute(req, 'POST /api/reports', async () => {
+    try {
     const resolved = await resolveAuthContext(req);
     if ('errorResponse' in resolved) return resolved.errorResponse;
     const { auth } = resolved;
@@ -179,25 +184,26 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    return apiSuccess(
-      {
-        report: {
-          _id: String(saved._id),
-          reportType: saved.reportType,
-          title: saved.title,
-          format: saved.format,
-          operationalDate: saved.operationalDate,
-          dateRangeEnd: saved.dateRangeEnd,
-          fileName: saved.fileName,
-          recordCount: saved.recordCount,
-          generatedByName: saved.generatedByName,
-          createdAt: saved.createdAt,
+      return apiSuccess(
+        {
+          report: {
+            _id: String(saved._id),
+            reportType: saved.reportType,
+            title: saved.title,
+            format: saved.format,
+            operationalDate: saved.operationalDate,
+            dateRangeEnd: saved.dateRangeEnd,
+            fileName: saved.fileName,
+            recordCount: saved.recordCount,
+            generatedByName: saved.generatedByName,
+            createdAt: saved.createdAt,
+          },
+          downloadUrl: `/api/reports/${saved._id}/download`,
         },
-        downloadUrl: `/api/reports/${saved._id}/download`,
-      },
-      201
-    );
-  } catch (err) {
-    return handleRouteError(err, 'POST /api/reports');
-  }
+        201
+      );
+    } catch (err) {
+      return handleRouteError(err, 'POST /api/reports');
+    }
+  });
 }

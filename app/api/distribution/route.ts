@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { connectToDatabase } from '@/lib/db/mongoose';
+import { connectToDatabase, withDatabaseRetry } from '@/lib/db/mongoose';
 import { AttendanceModel } from '@/lib/db/models/Attendance';
 import {
   DistributionAssignmentModel,
@@ -8,12 +8,13 @@ import {
 import { requirePermission } from '@/lib/rbac/engine';
 import { evaluateDistributionInvariants } from '@/lib/distribution-rules';
 import { getDamascusToday, isValidDateString } from '@/lib/timezone';
-import { apiError, apiSuccess, handleRouteError } from '@/lib/api-helpers';
+import { apiError, apiSuccess, handleRouteError, withTimedRoute } from '@/lib/api-helpers';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
-  try {
+  return withTimedRoute(req, 'GET /api/distribution', async () => {
+    try {
     const resolved = await requirePermission(req, [
       'workforce.distribution.view',
       'workforce.distribution.manage',
@@ -30,18 +31,20 @@ export async function GET(req: NextRequest) {
       return apiError('Invalid operational date (expected YYYY-MM-DD).', 400);
     }
 
-    const [attendanceRows, groups, assignments] = await Promise.all([
-      AttendanceModel.find({
-        operationalDate: date,
-        status: { $in: ['present', 'late'] },
-      })
-        .populate('workerId', 'workerCode arabicName englishName category status phone')
-        .lean(),
-      DistributionGroupModel.find({ operationalDate: date })
-        .sort({ sortOrder: 1, createdAt: 1 })
-        .lean(),
-      DistributionAssignmentModel.find({ operationalDate: date }).lean(),
-    ]);
+    const [attendanceRows, groups, assignments] = await withDatabaseRetry(() =>
+      Promise.all([
+        AttendanceModel.find({
+          operationalDate: date,
+          status: { $in: ['present', 'late'] },
+        })
+          .populate('workerId', 'workerCode arabicName englishName category status phone')
+          .lean(),
+        DistributionGroupModel.find({ operationalDate: date })
+          .sort({ sortOrder: 1, createdAt: 1 })
+          .lean(),
+        DistributionAssignmentModel.find({ operationalDate: date }).lean(),
+      ])
+    );
 
     const presentWorkersMap = new Map<
       string,
@@ -141,7 +144,8 @@ export async function GET(req: NextRequest) {
           validation.assignmentsWithoutPresentAttendance,
       },
     });
-  } catch (err) {
-    return handleRouteError(err, 'GET /api/distribution');
-  }
+    } catch (err) {
+      return handleRouteError(err, 'GET /api/distribution');
+    }
+  });
 }

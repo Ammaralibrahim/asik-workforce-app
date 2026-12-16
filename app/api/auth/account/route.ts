@@ -3,12 +3,22 @@ import { z } from 'zod';
 import { connectToDatabase } from '@/lib/db/mongoose';
 import { RoleModel } from '@/lib/db/models/Role';
 import { UserModel } from '@/lib/db/models/User';
-import { attachSessionCookie, signSessionToken } from '@/lib/auth/session';
+import {
+  attachSessionCookie,
+  resolveSessionExpirationBounds,
+  signSessionToken,
+} from '@/lib/auth/session';
 import { hashPasswordArgon2id, verifyPasswordArgon2id } from '@/lib/auth/password';
 import { resolveAuthContext } from '@/lib/rbac/engine';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { recordActivityLog } from '@/lib/audit';
-import { apiError, apiSuccess, handleRouteError, NO_CACHE_API_HEADERS } from '@/lib/api-helpers';
+import {
+  NO_CACHE_API_HEADERS,
+  apiError,
+  apiSuccess,
+  handleRouteError,
+  withTimedRoute,
+} from '@/lib/api-helpers';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,170 +37,177 @@ const createUserSchema = z.object({
 });
 
 export async function GET(req: NextRequest) {
-  try {
-    const resolved = await resolveAuthContext(req);
-    if ('errorResponse' in resolved) return resolved.errorResponse;
-    const { auth } = resolved;
+  return withTimedRoute(req, 'GET /api/auth/account', async () => {
+    try {
+      const resolved = await resolveAuthContext(req);
+      if ('errorResponse' in resolved) return resolved.errorResponse;
+      const { auth } = resolved;
 
-    await connectToDatabase();
-    const canViewAll = auth.permissionSet.has('users.accounts.view');
-    const users = canViewAll
-      ? await UserModel.find()
-          .select('_id name email role roleId status isActive lastLoginAt createdAt')
-          .sort({ createdAt: 1 })
-          .lean()
-      : await UserModel.find({ _id: auth.userId })
-          .select('_id name email role roleId status isActive lastLoginAt createdAt')
-          .lean();
+      await connectToDatabase();
+      const canViewAll = auth.permissionSet.has('users.accounts.view');
+      const users = canViewAll
+        ? await UserModel.find()
+            .select('_id name email role roleId status isActive lastLoginAt createdAt')
+            .sort({ createdAt: 1 })
+            .lean()
+        : await UserModel.find({ _id: auth.userId })
+            .select('_id name email role roleId status isActive lastLoginAt createdAt')
+            .lean();
 
-    return apiSuccess({ users });
-  } catch (err) {
-    return handleRouteError(err, 'GET /api/auth/account');
-  }
+      return apiSuccess({ users });
+    } catch (err) {
+      return handleRouteError(err, 'GET /api/auth/account');
+    }
+  });
 }
 
 export async function POST(req: NextRequest) {
-  try {
-    const resolved = await resolveAuthContext(req);
-    if ('errorResponse' in resolved) return resolved.errorResponse;
-    const { auth } = resolved;
+  return withTimedRoute(req, 'POST /api/auth/account', async () => {
+    try {
+      const resolved = await resolveAuthContext(req);
+      if ('errorResponse' in resolved) return resolved.errorResponse;
+      const { auth } = resolved;
 
-    const ip = getClientIp(req);
-    const limit = checkRateLimit(`auth:account:${auth.userId}:${ip}`, 20, 60_000);
-    if (!limit.allowed) {
-      return apiError(
-        `Rate limit exceeded. Retry in ${limit.retryAfterSeconds}s.`,
-        429,
-        'RATE_LIMITED'
-      );
-    }
-
-    await connectToDatabase();
-    const body = await req.json();
-
-    if (body?.action === 'change_password') {
-      const parsed = changePasswordSchema.parse(body);
-      const user = await UserModel.findById(auth.userId);
-      if (!user) return apiError('Account not found.', 404);
-
-      if (!verifyPasswordArgon2id(parsed.currentPassword, user.passwordHash)) {
-        return apiError('Current password is incorrect.', 400, 'INVALID_PASSWORD');
-      }
-
-      if (parsed.currentPassword === parsed.newPassword) {
+      const ip = getClientIp(req);
+      const limit = checkRateLimit(`auth:account:${auth.userId}:${ip}`, 20, 60_000);
+      if (!limit.allowed) {
         return apiError(
-          'New password must differ from your current password.',
-          400,
-          'PASSWORD_UNCHANGED'
+          `Rate limit exceeded. Retry in ${limit.retryAfterSeconds}s.`,
+          429,
+          'RATE_LIMITED'
         );
       }
 
-      user.passwordHash = hashPasswordArgon2id(parsed.newPassword);
-      user.mustResetPassword = false;
-      user.sessionVersion = (user.sessionVersion ?? 1) + 1;
-      await user.save();
+      await connectToDatabase();
+      const body = await req.json();
 
-      const updatedSession = {
-        ...auth.session,
-        sessionVersion: user.sessionVersion,
-        mustResetPassword: false,
-      };
-      const newToken = await signSessionToken(updatedSession);
+      if (body?.action === 'change_password') {
+        const parsed = changePasswordSchema.parse(body);
+        const user = await UserModel.findById(auth.userId);
+        if (!user) return apiError('Account not found.', 404);
 
-      await recordActivityLog({
-        session: auth.session,
-        actionType: 'PASSWORD_CHANGED',
-        entityType: 'User',
-        entityId: String(user._id),
-        module: 'auth',
-        roleName: auth.roleName,
-        req,
-      });
+        if (!verifyPasswordArgon2id(parsed.currentPassword, user.passwordHash)) {
+          return apiError('Current password is incorrect.', 400, 'INVALID_PASSWORD');
+        }
 
-      const res = NextResponse.json(
-        {
-          ok: true,
-          data: { updated: true, user: updatedSession },
-        },
-        { headers: NO_CACHE_API_HEADERS }
-      );
-      attachSessionCookie(res, newToken, req);
-      return res;
-    }
+        if (parsed.currentPassword === parsed.newPassword) {
+          return apiError(
+            'New password must differ from your current password.',
+            400,
+            'PASSWORD_UNCHANGED'
+          );
+        }
 
-    if (body?.action === 'create_user') {
-      if (!auth.permissionSet.has('users.accounts.create')) {
-        return apiError(
-          'Access denied. Missing required permission (users.accounts.create).',
-          403,
-          'FORBIDDEN'
+        user.passwordHash = hashPasswordArgon2id(parsed.newPassword);
+        user.mustResetPassword = false;
+        user.sessionVersion = (user.sessionVersion ?? 1) + 1;
+        await user.save();
+
+        const bounds = resolveSessionExpirationBounds(auth.session);
+        const updatedSession = {
+          ...auth.session,
+          sessionVersion: user.sessionVersion,
+          mustResetPassword: false,
+          authTime: bounds.authTime,
+          sessionExpiresAt: bounds.sessionExpiresAt,
+        };
+        const newToken = await signSessionToken(updatedSession);
+
+        await recordActivityLog({
+          session: auth.session,
+          actionType: 'PASSWORD_CHANGED',
+          entityType: 'User',
+          entityId: String(user._id),
+          module: 'auth',
+          roleName: auth.roleName,
+          req,
+        });
+
+        const res = NextResponse.json(
+          {
+            ok: true,
+            data: { updated: true, user: updatedSession },
+          },
+          { headers: NO_CACHE_API_HEADERS }
         );
-      }
-      const parsed = createUserSchema.parse(body);
-      if (parsed.role === 'admin' && !auth.isSuperAdmin) {
-        return apiError(
-          'Privilege escalation blocked: only a Super Admin can create administrator accounts via legacy route.',
-          403,
-          'PRIVILEGE_ESCALATION_BLOCKED'
-        );
+        attachSessionCookie(res, newToken, req, bounds.remainingSeconds);
+        return res;
       }
 
-      const targetRole = await RoleModel.findOne({
-        slug: parsed.role === 'admin' ? 'administrator' : 'manager',
-      });
-      if (!targetRole) {
-        return apiError('Target role could not be resolved.', 400);
-      }
+      if (body?.action === 'create_user') {
+        if (!auth.permissionSet.has('users.accounts.create')) {
+          return apiError(
+            'Access denied. Missing required permission (users.accounts.create).',
+            403,
+            'FORBIDDEN'
+          );
+        }
+        const parsed = createUserSchema.parse(body);
+        if (parsed.role === 'admin' && !auth.isSuperAdmin) {
+          return apiError(
+            'Privilege escalation blocked: only a Super Admin can create administrator accounts via legacy route.',
+            403,
+            'PRIVILEGE_ESCALATION_BLOCKED'
+          );
+        }
 
-      const created = await UserModel.create({
-        name: parsed.name,
-        email: parsed.email.toLowerCase(),
-        role: parsed.role,
-        roleId: targetRole._id,
-        status: 'active',
-        passwordHash: hashPasswordArgon2id(parsed.password),
-        isActive: true,
-        authorizationVersion: 1,
-        sessionVersion: 1,
-        mustResetPassword: false,
-        createdBy: auth.userId,
-        updatedBy: auth.userId,
-      });
+        const targetRole = await RoleModel.findOne({
+          slug: parsed.role === 'admin' ? 'administrator' : 'manager',
+        });
+        if (!targetRole) {
+          return apiError('Target role could not be resolved.', 400);
+        }
 
-      await recordActivityLog({
-        session: auth.session,
-        actionType: 'USER_CREATED',
-        entityType: 'User',
-        entityId: String(created._id),
-        module: 'users',
-        roleName: targetRole.name,
-        req,
-        newValues: {
-          name: created.name,
-          email: created.email,
-          role: targetRole.name,
+        const created = await UserModel.create({
+          name: parsed.name,
+          email: parsed.email.toLowerCase(),
+          role: parsed.role,
+          roleId: targetRole._id,
           status: 'active',
-        },
-      });
+          passwordHash: hashPasswordArgon2id(parsed.password),
+          isActive: true,
+          authorizationVersion: 1,
+          sessionVersion: 1,
+          mustResetPassword: false,
+          createdBy: auth.userId,
+          updatedBy: auth.userId,
+        });
 
-      return apiSuccess(
-        {
-          user: {
-            _id: String(created._id),
+        await recordActivityLog({
+          session: auth.session,
+          actionType: 'USER_CREATED',
+          entityType: 'User',
+          entityId: String(created._id),
+          module: 'users',
+          roleName: targetRole.name,
+          req,
+          newValues: {
             name: created.name,
             email: created.email,
-            role: created.role,
-            roleId: String(targetRole._id),
-            roleName: targetRole.name,
-            isActive: created.isActive,
+            role: targetRole.name,
+            status: 'active',
           },
-        },
-        201
-      );
-    }
+        });
 
-    return apiError('Unsupported account operation.', 400);
-  } catch (err) {
-    return handleRouteError(err, 'POST /api/auth/account');
-  }
+        return apiSuccess(
+          {
+            user: {
+              _id: String(created._id),
+              name: created.name,
+              email: created.email,
+              role: created.role,
+              roleId: String(targetRole._id),
+              roleName: targetRole.name,
+              isActive: created.isActive,
+            },
+          },
+          201
+        );
+      }
+
+      return apiError('Unsupported account operation.', 400);
+    } catch (err) {
+      return handleRouteError(err, 'POST /api/auth/account');
+    }
+  });
 }

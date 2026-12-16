@@ -26,10 +26,12 @@ export function resetRbacBootstrapCache(): void {
 }
 
 async function runRbacInitialization(): Promise<void> {
-  const roleMap = new Map<string, IRole>();
+  const slugs = SYSTEM_ROLE_SEEDS.map((s) => s.slug);
+  const existingRoles = await RoleModel.find({ slug: { $in: slugs } });
+  const roleMap = new Map<string, IRole>(existingRoles.map((r) => [r.slug, r]));
 
   for (const seed of SYSTEM_ROLE_SEEDS) {
-    let existing = await RoleModel.findOne({ slug: seed.slug });
+    let existing = roleMap.get(seed.slug);
     if (!existing) {
       existing = await RoleModel.create({
         name: seed.name,
@@ -41,6 +43,7 @@ async function runRbacInitialization(): Promise<void> {
         isProtected: seed.isProtected,
         isActive: true,
       });
+      roleMap.set(seed.slug, existing);
     } else if (seed.slug === 'super_admin') {
       // Ensure Super Admin always holds every catalog permission and remains active/protected
       const currentSet = new Set(existing.permissions);
@@ -53,7 +56,6 @@ async function runRbacInitialization(): Promise<void> {
         await existing.save();
       }
     }
-    roleMap.set(seed.slug, existing);
   }
 
   const superAdminRole = roleMap.get('super_admin');
