@@ -189,7 +189,7 @@ function DraggableWorkerCard({
             onChange={(e) => {
               if (e.target.value) onQuickAssign(worker._id, e.target.value);
             }}
-            className="h-7 w-full rounded border border-white/[0.08] bg-[#0c0e12] px-1.5 text-[11px] text-zinc-200 focus:border-violet-500/70 focus:outline-none"
+            className="h-8 w-full rounded border border-white/[0.08] bg-[#0c0e12] px-2 text-[11px] text-zinc-200 focus:border-violet-500/70 focus:outline-none sm:h-7"
           >
             <option value="">Quick assign to supervisor...</option>
             {groups.map((g) => (
@@ -499,7 +499,7 @@ export function DistributionView() {
 
   if (!canView) {
     return (
-      <div className="space-y-5">
+      <div className="space-y-4">
         <PageHeader
           meta={
             <>
@@ -521,7 +521,7 @@ export function DistributionView() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
         meta={
           <>
@@ -534,7 +534,7 @@ export function DistributionView() {
         description="Assign present workers to responsible engineers or supervisors via drag-and-drop or bulk selection."
         actions={
           canManage ? (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {data && data.groups.length > 0 ? (
                 <button
                   type="button"
@@ -542,7 +542,7 @@ export function DistributionView() {
                     setPasteTargetGroup(data.groups[0] || null);
                     setPasteModalOpen(true);
                   }}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.1] bg-[#161920] px-3.5 text-xs font-medium text-zinc-200 hover:border-violet-500/50 hover:bg-white/[0.06] hover:text-white whitespace-nowrap transition-colors"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.1] bg-[#161920] px-3 text-xs font-medium text-zinc-200 transition-colors hover:border-violet-500/50 hover:bg-white/[0.06] hover:text-white whitespace-nowrap"
                 >
                   <ClipboardPaste className="h-3.5 w-3.5 text-violet-400" />
                   Paste List
@@ -583,28 +583,47 @@ export function DistributionView() {
               onRetry={() => distQuery.refetch()}
             />
           ) : null}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <StatCard label="Present Workers" value={data.summary.presentCount} />
-            <StatCard label="Distributed" value={data.summary.distributedCount} />
-            <StatCard label="Undistributed" value={data.summary.undistributedCount} />
-            <StatCard label="Supervisor Groups" value={data.summary.groupCount} />
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <StatCard
+              variant="compact"
+              label="Present Workers"
+              value={data.summary.presentCount}
+            />
+            <StatCard
+              variant="compact"
+              tone="emerald"
+              label="Distributed"
+              value={data.summary.distributedCount}
+            />
+            <StatCard
+              variant="compact"
+              tone={data.summary.undistributedCount > 0 ? 'amber' : 'default'}
+              label="Undistributed"
+              value={data.summary.undistributedCount}
+            />
+            <StatCard
+              variant="compact"
+              tone="violet"
+              label="Supervisor Groups"
+              value={data.summary.groupCount}
+            />
           </div>
 
           <div
             className={cn(
-              'flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-xs',
+              'flex flex-wrap items-center justify-between gap-2.5 rounded-lg border px-3.5 py-2.5 text-xs',
               data.summary.invariantValid && data.summary.undistributedCount === 0
                 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
                 : data.summary.invariantValid
-                ? 'border-amber-500/30 bg-amber-500/10 text-amber-300'
-                : 'border-rose-500/30 bg-rose-500/10 text-rose-300'
+                  ? 'border-amber-500/30 bg-amber-500/10 text-amber-300'
+                  : 'border-rose-500/30 bg-rose-500/10 text-rose-300'
             )}
           >
-            <div className="flex items-center gap-2 font-medium">
+            <div className="flex items-start gap-2 font-medium sm:items-center">
               {data.summary.invariantValid && data.summary.undistributedCount === 0 ? (
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 sm:mt-0" />
               ) : (
-                <AlertTriangle className="h-4 w-4 shrink-0" />
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 sm:mt-0" />
               )}
               <span className="tabular-nums">
                 Present ({data.summary.presentCount}) = Distributed (
@@ -657,18 +676,18 @@ export function DistributionView() {
               onDragStart={handleDragStart}
               onDragEnd={handleDragEnd}
             >
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
                 {/* Undistributed Column */}
                 <DroppableContainer
                   id="undistributed"
-                  className="rounded-lg border border-white/[0.08] bg-[#111318] p-4 lg:col-span-4"
+                  className="rounded-lg border border-white/[0.08] bg-[#111318] p-3.5 lg:col-span-4"
                 >
-                  <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
+                  <div className="flex items-center justify-between border-b border-white/[0.07] pb-2.5">
                     <div>
-                      <h2 className="font-display text-sm font-semibold text-zinc-100">
+                      <h2 className="font-display text-xs font-semibold text-zinc-100 sm:text-[13px]">
                         Undistributed Workers
                       </h2>
-                      <p className="text-xs text-zinc-400 tabular-nums">
+                      <p className="text-[11px] text-zinc-400 tabular-nums">
                         {data.undistributedWorkers.filter(matchesSearch).length} available
                       </p>
                     </div>
@@ -695,14 +714,14 @@ export function DistributionView() {
                   {canManage &&
                   selectedUndistributed.length > 0 &&
                   data.groups.length > 0 ? (
-                    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-violet-500/30 bg-violet-500/10 p-2.5">
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2 rounded-md border border-violet-500/30 bg-violet-500/10 p-2.5">
                       <span className="text-xs font-medium text-violet-200 tabular-nums">
                         {selectedUndistributed.length} selected:
                       </span>
                       <select
                         value={bulkTargetGroupId}
                         onChange={(e) => setBulkTargetGroupId(e.target.value)}
-                        className="h-8 flex-1 rounded border border-white/[0.1] bg-[#0c0e12] px-2 text-xs text-zinc-100"
+                        className="h-8 min-w-[140px] flex-1 rounded border border-white/[0.1] bg-[#0c0e12] px-2 text-xs text-zinc-100"
                       >
                         <option value="">Choose supervisor...</option>
                         {data.groups.map((g) => (
@@ -715,7 +734,7 @@ export function DistributionView() {
                         type="button"
                         disabled={!bulkTargetGroupId || bulkAssigning}
                         onClick={handleBulkAssign}
-                        className="inline-flex items-center gap-1 rounded bg-violet-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
+                        className="inline-flex h-8 items-center gap-1 rounded bg-violet-600 px-3 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
                       >
                         {bulkAssigning ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
                         {bulkAssigning ? 'Assigning...' : 'Assign'}
@@ -723,7 +742,7 @@ export function DistributionView() {
                     </div>
                   ) : null}
 
-                  <div className="mt-3 max-h-[600px] space-y-2 overflow-y-auto pr-1">
+                  <div className="mt-2.5 max-h-[600px] space-y-2 overflow-y-auto pr-1">
                     {data.undistributedWorkers.filter(matchesSearch).length === 0 ? (
                       <div className="py-8 text-center text-xs text-zinc-500">
                         No undistributed workers matching filter.
@@ -764,7 +783,7 @@ export function DistributionView() {
                               setGroupNotes('');
                               setGroupModalOpen(true);
                             }}
-                            className="rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500"
+                            className="h-9 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500"
                           >
                             Create First Group
                           </button>
@@ -772,7 +791,7 @@ export function DistributionView() {
                       }
                     />
                   ) : (
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
                       {data.groups.map((group) => {
                         const visibleWorkers = group.workers.filter(matchesSearch);
                         const hasDistinctZoneName =
@@ -783,28 +802,28 @@ export function DistributionView() {
                           <DroppableContainer
                             key={group._id}
                             id={`group:${group._id}`}
-                            className="flex flex-col rounded-lg border border-white/[0.08] bg-[#111318] p-4"
+                            className="flex flex-col rounded-lg border border-white/[0.08] bg-[#111318] p-3.5"
                           >
-                            <div className="flex items-start justify-between gap-2 border-b border-white/[0.08] pb-3">
-                              <div className="min-w-0">
+                            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-white/[0.07] pb-2.5">
+                              <div className="min-w-0 flex-1">
                                 <h3
                                   dir="auto"
-                                  className="font-display truncate text-sm font-semibold text-zinc-100"
+                                  className="font-display font-arabic truncate text-[13px] font-semibold text-zinc-100"
                                 >
                                   {group.responsiblePerson}
                                 </h3>
-                                <div className="mt-0.5 truncate text-xs text-zinc-400">
+                                <div className="mt-0.5 truncate text-[11px] text-zinc-400">
                                   <span className="font-mono-tabular font-semibold text-zinc-200">
                                     {group.workers.length}
                                   </span>{' '}
                                   worker(s)
                                   {hasDistinctZoneName ? (
-                                    <span> · {group.name}</span>
+                                    <span dir="auto"> · {group.name}</span>
                                   ) : null}
                                 </div>
                               </div>
                               {canManage ? (
-                                <div className="flex shrink-0 items-center gap-1">
+                                <div className="flex shrink-0 flex-wrap items-center gap-1">
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -812,17 +831,17 @@ export function DistributionView() {
                                       setPasteModalOpen(true);
                                     }}
                                     title={`Paste worker list into ${group.responsiblePerson}`}
-                                    className="inline-flex items-center gap-1 rounded bg-white/[0.06] px-2 py-1 text-[11px] font-medium text-zinc-300 hover:bg-violet-600 hover:text-white transition-colors"
+                                    className="inline-flex h-7 items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2 text-[11px] font-medium text-zinc-300 transition-colors hover:border-violet-500/40 hover:bg-violet-600/20 hover:text-white"
                                   >
                                     <ClipboardPaste className="h-3 w-3 text-violet-400" />
-                                    <span>Paste List</span>
+                                    <span>Paste</span>
                                   </button>
                                   {group.workers.length > 0 ? (
                                     <button
                                       type="button"
                                       onClick={() => setBulkRemoveGroupTarget(group)}
                                       title="Unassign all workers in group"
-                                      className="rounded px-2 py-1 text-[11px] font-medium text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100"
+                                      className="h-7 rounded px-2 text-[11px] font-medium text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100"
                                     >
                                       Clear
                                     </button>
@@ -837,7 +856,7 @@ export function DistributionView() {
                                       setGroupModalOpen(true);
                                     }}
                                     title="Edit Group"
-                                    className="rounded p-1 text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100"
+                                    className="flex h-7 w-7 items-center justify-center rounded text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100"
                                   >
                                     <Edit3 className="h-3.5 w-3.5" />
                                   </button>
@@ -845,7 +864,7 @@ export function DistributionView() {
                                     type="button"
                                     onClick={() => setDeleteGroupTarget(group)}
                                     title="Remove Group"
-                                    className="rounded p-1 text-zinc-400 hover:bg-rose-500/15 hover:text-rose-300"
+                                    className="flex h-7 w-7 items-center justify-center rounded text-zinc-400 hover:bg-rose-500/15 hover:text-rose-300"
                                   >
                                     <Trash2 className="h-3.5 w-3.5" />
                                   </button>
@@ -853,7 +872,7 @@ export function DistributionView() {
                               ) : null}
                             </div>
 
-                            <div className="mt-3 min-h-[120px] flex-1 space-y-2">
+                            <div className="mt-2.5 min-h-[112px] flex-1 space-y-2">
                               {visibleWorkers.length === 0 ? (
                                 <div className="flex h-28 items-center justify-center rounded-md border border-dashed border-white/[0.1] text-xs text-zinc-500">
                                   {canManage ? 'Drop workers here' : 'No workers assigned'}
@@ -917,7 +936,7 @@ export function DistributionView() {
         }
         maxWidthClass="max-w-md"
       >
-        <form onSubmit={handleSaveGroup} className="space-y-4">
+        <form onSubmit={handleSaveGroup} className="space-y-3.5">
           <div>
             <label className="block text-xs font-medium text-zinc-300">
               Responsible Engineer / Supervisor *
@@ -955,6 +974,7 @@ export function DistributionView() {
               Notes (optional)
             </label>
             <textarea
+              dir="auto"
               rows={2}
               value={groupNotes}
               onChange={(e) => setGroupNotes(e.target.value)}
@@ -965,14 +985,14 @@ export function DistributionView() {
             <button
               type="button"
               onClick={() => setGroupModalOpen(false)}
-              className="rounded-md border border-white/[0.08] bg-[#161920] px-3.5 py-2 text-xs font-medium text-zinc-300 hover:bg-white/[0.06]"
+              className="h-9 rounded-md border border-white/[0.08] bg-[#161920] px-3.5 text-xs font-medium text-zinc-300 hover:bg-white/[0.06]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={savingGroup}
-              className="inline-flex items-center gap-1.5 rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
             >
               {savingGroup ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
               {savingGroup ? 'Saving...' : editingGroup ? 'Save Group' : 'Create Group'}

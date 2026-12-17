@@ -84,13 +84,16 @@ export function CalendarDayDrawer({
   return (
     <aside
       dir={copy.dir}
-      className="flex h-full flex-col border-white/[0.08] bg-[#111318] lg:rounded-lg lg:border"
+      className={cn(
+        'flex h-full flex-col border-white/[0.08] bg-[#111318] lg:rounded-lg lg:border',
+        locale === 'ar' && 'font-arabic'
+      )}
     >
       {/* Drawer Header */}
-      <div className="flex items-start justify-between gap-3 border-b border-white/[0.08] px-4 py-3.5">
+      <div className="flex items-start justify-between gap-2.5 border-b border-white/[0.08] px-3.5 py-3 sm:px-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <CalendarDays className="h-4 w-4 shrink-0 text-violet-400" />
+            <CalendarDays className="h-3.5 w-3.5 shrink-0 text-violet-400" />
             <span className="font-mono-tabular text-xs font-semibold text-violet-300">
               {date}
             </span>
@@ -111,7 +114,7 @@ export function CalendarDayDrawer({
             disabled={dayQuery.isFetching}
             onClick={() => void dayQuery.refetch()}
             title={copy.refresh}
-            className="rounded-md border border-white/[0.08] bg-[#161920] p-1.5 text-zinc-400 hover:text-zinc-100 disabled:opacity-50"
+            className="flex h-8 w-8 items-center justify-center rounded-md border border-white/[0.08] bg-[#161920] text-zinc-400 hover:text-zinc-100 disabled:opacity-50"
           >
             <RotateCw
               className={cn('h-3.5 w-3.5', dayQuery.isFetching && 'animate-spin text-violet-400')}
@@ -121,7 +124,7 @@ export function CalendarDayDrawer({
             type="button"
             onClick={onClose}
             aria-label={copy.close}
-            className="rounded-md border border-white/[0.08] bg-[#161920] p-1.5 text-zinc-400 hover:text-zinc-100"
+            className="flex h-8 w-8 items-center justify-center rounded-md border border-white/[0.08] bg-[#161920] text-zinc-400 hover:text-zinc-100"
           >
             <X className="h-3.5 w-3.5" />
           </button>

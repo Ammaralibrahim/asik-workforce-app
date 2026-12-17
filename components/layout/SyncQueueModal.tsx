@@ -37,8 +37,8 @@ export function SyncQueueModal({
         </p>
       ) : (
         <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-zinc-400">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono-tabular text-xs font-medium text-zinc-400">
               {pendingQueue.length} queued operation(s)
             </span>
             <button
@@ -53,7 +53,7 @@ export function SyncQueueModal({
                   setRetryingAll(false);
                 }
               }}
-              className="inline-flex items-center gap-1.5 rounded-md bg-violet-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-violet-600 px-3 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${retryingAll ? 'animate-spin' : ''}`} />
               {retryingAll ? 'Retrying Sync...' : 'Retry Sync All'}

@@ -258,10 +258,10 @@ export function GlobalSearchDialog() {
         type="button"
         onClick={openDialog}
         aria-label="Open global operational search"
-        className="inline-flex h-8 items-center gap-2 rounded-md border border-white/[0.08] bg-[#161920] px-2.5 text-xs text-zinc-400 transition-colors hover:border-white/[0.16] hover:bg-white/[0.05] hover:text-zinc-200 whitespace-nowrap"
+        className="inline-flex h-8 w-8 items-center justify-center gap-2 rounded-md border border-white/[0.08] bg-[#161920] text-xs text-zinc-400 transition-colors hover:border-white/[0.16] hover:bg-white/[0.05] hover:text-zinc-200 md:w-auto md:px-2.5 whitespace-nowrap"
       >
         <Search className="h-3.5 w-3.5 text-zinc-400" />
-        <span className="hidden md:inline">Search operations...</span>
+        <span className="hidden md:inline">Search...</span>
         <span className="hidden lg:inline-flex items-center gap-0.5 rounded border border-white/[0.08] bg-[#0c0e12] px-1.5 py-0.5 font-mono text-[10px] text-zinc-500">
           <Command className="h-2.5 w-2.5" />K
         </span>
@@ -269,7 +269,7 @@ export function GlobalSearchDialog() {
 
       {open ? (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/75 p-3 pt-[10vh] backdrop-blur-xs sm:p-6 sm:pt-[12vh]"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/75 p-2.5 pt-4 backdrop-blur-xs sm:p-6 sm:pt-[11vh]"
           role="dialog"
           aria-modal="true"
           aria-label="Global operational search"
@@ -282,7 +282,7 @@ export function GlobalSearchDialog() {
             onKeyDown={handleKeyDown}
           >
             {/* Search Input Header */}
-            <div className="flex items-center gap-2.5 border-b border-white/[0.08] px-4 py-3">
+            <div className="flex items-center gap-2 border-b border-white/[0.08] px-3.5 py-2.5 sm:px-4 sm:py-3">
               {searchQuery.isFetching ? (
                 <Loader2 className="h-4 w-4 shrink-0 animate-spin text-violet-400" />
               ) : (

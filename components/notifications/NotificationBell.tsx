@@ -185,7 +185,7 @@ export function NotificationBell() {
         onClick={() => setOpen((p) => !p)}
         aria-label={`Activity notifications (${unreadCount} unread)`}
         className={cn(
-          'relative inline-flex h-8 items-center gap-1.5 rounded-md border px-2 text-xs font-medium transition-colors',
+          'relative inline-flex h-8 items-center justify-center gap-1 rounded-md border px-2 text-xs font-medium transition-colors',
           open
             ? 'border-violet-500/45 bg-violet-500/15 text-violet-200'
             : 'border-white/[0.08] bg-[#161920] text-zinc-300 hover:border-white/[0.16] hover:bg-white/[0.05] hover:text-zinc-100'
@@ -193,22 +193,22 @@ export function NotificationBell() {
       >
         <Bell className="h-3.5 w-3.5" />
         {unreadCount > 0 ? (
-          <span className="font-mono-tabular inline-flex min-w-[18px] items-center justify-center rounded bg-violet-600 px-1 py-0.5 text-[10px] font-semibold leading-none text-white">
+          <span className="font-mono-tabular inline-flex min-w-[17px] items-center justify-center rounded bg-violet-600 px-1 py-0.5 text-[10px] font-semibold leading-none text-white">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         ) : null}
       </button>
 
       {open ? (
-        <div className="fixed right-3 top-14 z-50 flex w-[calc(100vw-1.5rem)] max-w-[420px] flex-col overflow-hidden rounded-lg border border-white/[0.1] bg-[#111318] shadow-2xl sm:absolute sm:right-0 sm:top-full sm:mt-2 sm:w-[420px]">
+        <div className="fixed inset-x-2.5 top-[52px] z-50 flex max-w-[420px] flex-col overflow-hidden rounded-lg border border-white/[0.1] bg-[#111318] shadow-2xl sm:inset-x-auto sm:absolute sm:right-0 sm:top-full sm:mt-1.5 sm:w-[410px]">
           {/* Header */}
-          <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] px-4 py-3">
+          <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] px-3.5 py-2.5 sm:px-4">
             <div>
-              <h3 className="font-display text-sm font-semibold text-zinc-100">
+              <h3 className="font-display text-xs font-semibold text-zinc-100 sm:text-sm">
                 Activity Notifications
               </h3>
               <p className="text-[11px] text-zinc-500">
-                <span className="font-mono-tabular text-zinc-300">{unreadCount}</span> unread · Operational alerts for {operationalDate}
+                <span className="font-mono-tabular text-zinc-300">{unreadCount}</span> unread · Alerts for {operationalDate}
               </p>
             </div>
             <div className="flex items-center gap-1.5">

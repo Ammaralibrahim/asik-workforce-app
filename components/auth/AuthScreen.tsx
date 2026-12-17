@@ -30,14 +30,14 @@ export function AuthScreen({
 
   if (!dbConfigured || !dbConnected) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#09090b] p-6">
-        <div className="w-full max-w-lg rounded-lg border border-white/[0.08] bg-[#111318] p-7 shadow-2xl">
+      <div className="flex min-h-screen items-center justify-center bg-[#09090b] p-4 sm:p-6">
+        <div className="w-full max-w-lg rounded-lg border border-white/[0.08] bg-[#111318] p-5 shadow-2xl sm:p-7">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-400">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-400">
               <Database className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="font-display text-lg font-semibold text-zinc-100">
+              <h1 className="font-display text-base font-semibold text-zinc-100 sm:text-lg">
                 MongoDB Atlas Connection Required
               </h1>
               <p className="text-xs text-zinc-400">
@@ -46,7 +46,7 @@ export function AuthScreen({
             </div>
           </div>
 
-          <div className="mt-5 space-y-3 text-sm text-zinc-400">
+          <div className="mt-4 space-y-3 text-xs leading-relaxed text-zinc-400 sm:text-[13px]">
             <p>
               {!dbConfigured
                 ? 'This operational system stores all workforce, attendance, distribution, and machinery records in MongoDB Atlas. The MONGODB_URI environment variable is not configured yet.'
@@ -80,7 +80,7 @@ export function AuthScreen({
                   setRetryingHealth(false);
                 }
               }}
-              className="inline-flex items-center gap-1.5 rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${retryingHealth ? 'animate-spin' : ''}`} />
               {retryingHealth ? 'Retrying...' : 'Retry Connection'}
@@ -141,25 +141,34 @@ export function AuthScreen({
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#09090b] p-6">
-      <div className="w-full max-w-md rounded-lg border border-white/[0.08] bg-[#111318] p-7 shadow-2xl">
-        <div className="border-b border-white/[0.08] pb-5">
-          <div className="text-xs font-medium text-zinc-400">
-            ASIK Engineering Construction · Damascus International Airport T2
+    <div className="flex min-h-screen items-center justify-center bg-[#09090b] p-4 sm:p-6">
+      <div className="relative w-full max-w-md overflow-hidden rounded-lg border border-white/[0.08] bg-[#111318] p-5 shadow-2xl sm:p-7">
+        <div className="absolute inset-x-0 top-0 h-[2px] bg-violet-500/80" aria-hidden="true" />
+        <div className="border-b border-white/[0.08] pb-4">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-violet-500/35 bg-violet-600/20 font-display text-xs font-bold text-violet-300">
+              A
+            </span>
+            <div className="min-w-0">
+              <div className="truncate text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                ASIK OPS · Damascus Airport T2
+              </div>
+              <div className="text-[11px] text-zinc-500">Morning Shift Workspace</div>
+            </div>
           </div>
-          <h1 className="mt-1.5 font-display text-xl font-semibold tracking-tight text-zinc-100">
+          <h1 className="mt-3 font-display text-lg font-semibold tracking-tight text-zinc-100 sm:text-xl">
             {requiresSetup
               ? 'Initialize Morning T2 Operator Account'
-              : 'Morning T2 Operations Sign In'}
+              : 'Operator Sign In'}
           </h1>
-          <p className="mt-1 text-xs text-zinc-400">
+          <p className="mt-1 text-xs leading-relaxed text-zinc-400">
             {requiresSetup
               ? 'Create the primary administrator account to lock initial setup and begin daily operations.'
-              : 'Sign in with your authorized ASIK operator credentials.'}
+              : 'Sign in with your authorized ASIK Engineering Construction operator credentials.'}
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
           {error ? (
             <div className="flex items-start gap-2 rounded-md border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
@@ -231,7 +240,7 @@ export function AuthScreen({
           <button
             type="submit"
             disabled={submitting}
-            className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-violet-600 px-4 text-sm font-medium text-white hover:bg-violet-500 disabled:opacity-50 transition-colors"
+            className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-violet-600 px-4 text-xs font-medium text-white transition-colors hover:bg-violet-500 disabled:opacity-50 sm:text-[13px]"
           >
             {submitting ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -244,8 +253,8 @@ export function AuthScreen({
               {submitting
                 ? 'Authenticating...'
                 : requiresSetup
-                ? 'Create Administrator Account'
-                : 'Sign In to Workspace'}
+                  ? 'Create Administrator Account'
+                  : 'Sign In to Workspace'}
             </span>
           </button>
         </form>

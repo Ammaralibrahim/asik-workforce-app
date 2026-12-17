@@ -550,10 +550,10 @@ export function ReportsView() {
         description="Preview reconciled database reports, inspect validation exceptions, export genuine Excel or PDF documents, and redownload snapshots."
       />
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Configure Report & Filters */}
-        <div className="rounded-lg border border-white/[0.08] bg-[#111318] p-5 lg:col-span-5">
-          <div className="flex items-center justify-between">
+        <div className="rounded-lg border border-white/[0.08] bg-[#111318] p-4 sm:p-5 lg:col-span-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-sm font-semibold text-zinc-100">
               Report Configuration &amp; Filters
             </h2>
@@ -779,7 +779,7 @@ export function ReportsView() {
                   type="button"
                   disabled={previewLoading || exportingFormat !== null}
                   onClick={handlePreview}
-                  className="inline-flex h-9 min-w-[132px] items-center justify-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-60 transition-colors"
+                  className="inline-flex h-9 w-full sm:w-auto sm:min-w-[132px] items-center justify-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-60 transition-colors"
                 >
                   {previewLoading ? (
                     <LoaderCircle className="h-3.5 w-3.5 animate-spin text-violet-400" />
@@ -796,7 +796,7 @@ export function ReportsView() {
                     type="button"
                     disabled={exportingFormat !== null}
                     onClick={() => void handleGenerate('xlsx')}
-                    className="inline-flex h-9 min-w-[134px] items-center justify-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3.5 text-xs font-medium text-emerald-300 hover:bg-emerald-500/15 disabled:opacity-60 transition-colors"
+                    className="inline-flex h-9 flex-1 sm:flex-initial sm:min-w-[134px] items-center justify-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3.5 text-xs font-medium text-emerald-300 hover:bg-emerald-500/15 disabled:opacity-60 transition-colors whitespace-nowrap"
                   >
                     {exportingFormat === 'xlsx' ? (
                       <LoaderCircle className="h-3.5 w-3.5 animate-spin text-violet-400" />
@@ -810,7 +810,7 @@ export function ReportsView() {
                     type="button"
                     disabled={exportingFormat !== null}
                     onClick={() => void handleGenerate('pdf')}
-                    className="inline-flex h-9 min-w-[122px] items-center justify-center gap-1.5 rounded-md bg-violet-600 px-3.5 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-60 transition-colors"
+                    className="inline-flex h-9 flex-1 sm:flex-initial sm:min-w-[122px] items-center justify-center gap-1.5 rounded-md bg-violet-600 px-3.5 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-60 transition-colors whitespace-nowrap"
                   >
                     {exportingFormat === 'pdf' ? (
                       <LoaderCircle className="h-3.5 w-3.5 animate-spin text-white" />
@@ -826,8 +826,8 @@ export function ReportsView() {
         </div>
 
         {/* Live Report Preview */}
-        <div className="rounded-lg border border-white/[0.08] bg-[#111318] p-5 lg:col-span-7">
-          <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
+        <div className="rounded-lg border border-white/[0.08] bg-[#111318] p-4 sm:p-5 lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
             <div>
               <h2 className="font-display text-sm font-semibold text-zinc-100">
                 Report Preview
@@ -840,7 +840,7 @@ export function ReportsView() {
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="no-print inline-flex items-center gap-1 rounded border border-white/[0.09] bg-[#161920] px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-white/[0.06]"
+                className="no-print inline-flex h-8 items-center gap-1 rounded border border-white/[0.09] bg-[#161920] px-2.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
               >
                 <Printer className="h-3.5 w-3.5" />
                 Print Preview
@@ -1132,7 +1132,61 @@ export function ReportsView() {
                 onRetry={() => archiveQuery.refetch()}
               />
             ) : null}
-            <DataTable columns={archiveColumns} data={archive} rowKey={(r) => r._id} />
+            <DataTable
+              compact
+              columns={archiveColumns}
+              data={archive}
+              rowKey={(r) => r._id}
+              mobileRender={(r) => {
+                const isDownloading = downloadingArchiveId === r._id;
+                return (
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div dir="auto" className="font-arabic text-sm font-medium text-zinc-100">
+                          {r.title}
+                        </div>
+                        <div className="font-mono-tabular text-[11px] text-zinc-500 truncate">
+                          {r.fileName}
+                        </div>
+                      </div>
+                      <span className="font-mono-tabular text-xs font-semibold uppercase text-violet-300 shrink-0">
+                        {r.format}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.05] pt-2 text-xs">
+                      <div className="text-zinc-400">
+                        <span className="font-mono-tabular text-zinc-300">
+                          {r.operationalDate}
+                          {r.dateRangeEnd ? ` → ${r.dateRangeEnd}` : ''}
+                        </span>
+                        <span aria-hidden="true"> · </span>
+                        <span className="font-mono-tabular">{r.recordCount} rows</span>
+                        <span aria-hidden="true"> · </span>
+                        <span>{r.generatedByName}</span>
+                      </div>
+                      {canDownload ? (
+                        <button
+                          type="button"
+                          disabled={isDownloading}
+                          onClick={() => void handleArchiveDownload(r)}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-60"
+                        >
+                          {isDownloading ? (
+                            <LoaderCircle className="h-3.5 w-3.5 animate-spin text-violet-400" />
+                          ) : (
+                            <Download className="h-3.5 w-3.5" />
+                          )}
+                          <span>{isDownloading ? 'Saving...' : 'Download'}</span>
+                        </button>
+                      ) : (
+                        <span className="text-[11px] text-zinc-500">Restricted</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              }}
+            />
           </>
         )}
       </section>

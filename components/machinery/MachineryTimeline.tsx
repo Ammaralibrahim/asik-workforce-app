@@ -274,7 +274,7 @@ export function MachineryTimeline({
               </div>
 
               {/* Vertical Timeline Rail */}
-              <div className="relative ml-3 border-l border-white/[0.1] pl-5 space-y-3">
+              <div className="relative ml-2 border-l border-white/[0.1] pl-4 space-y-2.5 sm:ml-3 sm:pl-5 sm:space-y-3">
                 {mGroup.events.map((ev) => {
                   const isExpanded =
                     Boolean(expandedDates[ev.operationalDate]) ||
@@ -335,7 +335,7 @@ export function MachineryTimeline({
                         <span
                           aria-hidden="true"
                           className={cn(
-                            'absolute -left-[30px] top-3.5 flex h-5 w-5 items-center justify-center rounded-full border',
+                            'absolute -left-[26px] sm:-left-[30px] top-3.5 flex h-5 w-5 items-center justify-center rounded-full border',
                             marker.ring
                           )}
                         >
@@ -353,13 +353,13 @@ export function MachineryTimeline({
                           <button
                             type="button"
                             onClick={() => toggleDate(ev.operationalDate)}
-                            className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 text-left"
+                            className="flex w-full flex-col gap-2.5 px-3.5 py-3 text-left sm:flex-row sm:items-center sm:justify-between sm:px-4"
                           >
-                            <div className="flex items-center gap-3 min-w-0">
+                            <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0">
                               {isExpanded ? (
-                                <ChevronDown className="h-4 w-4 shrink-0 text-zinc-400" />
+                                <ChevronDown className="mt-0.5 sm:mt-0 h-4 w-4 shrink-0 text-zinc-400" />
                               ) : (
-                                <ChevronRight className="h-4 w-4 shrink-0 text-zinc-400" />
+                                <ChevronRight className="mt-0.5 sm:mt-0 h-4 w-4 shrink-0 text-zinc-400" />
                               )}
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-2">
@@ -377,7 +377,7 @@ export function MachineryTimeline({
                                 </div>
                                 <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-zinc-400">
                                   <span className="inline-flex items-center gap-1.5 font-mono-tabular">
-                                    <Clock className="h-3 w-3 text-zinc-500" />
+                                    <Clock className="h-3 w-3 shrink-0 text-zinc-500" />
                                     {compactSpan}
                                   </span>
                                   {primary?.driverDisplay ? (
@@ -393,7 +393,7 @@ export function MachineryTimeline({
                                       <span aria-hidden="true">·</span>
                                       <span
                                         dir="auto"
-                                        className="truncate max-w-[240px] text-zinc-500"
+                                        className="truncate max-w-[220px] text-zinc-500"
                                       >
                                         {primary.record.notes}
                                       </span>
@@ -403,7 +403,7 @@ export function MachineryTimeline({
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-3 shrink-0 ml-auto">
+                            <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pl-6 sm:pl-0 sm:ml-auto">
                               <StatusBadge
                                 status={
                                   ev.primaryStatus === 'mixed'
@@ -411,7 +411,7 @@ export function MachineryTimeline({
                                     : ev.primaryStatus
                                 }
                               />
-                              <div className="text-right font-mono-tabular min-w-[78px]">
+                              <div className="text-right font-mono-tabular min-w-[70px]">
                                 <div className="text-sm font-semibold text-zinc-100">
                                   {ev.hasValidWorking && ev.totalNetWorkingMinutes !== null
                                     ? formatMinutesToHHMM(ev.totalNetWorkingMinutes)

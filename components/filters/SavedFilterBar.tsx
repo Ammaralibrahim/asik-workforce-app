@@ -248,8 +248,8 @@ export function SavedFilterBar({
     <>
       <div
         className={cn(
-          'flex flex-wrap items-center gap-2',
-          !compact && 'rounded-md border border-white/[0.07] bg-[#0e1015] px-3 py-2'
+          'flex flex-wrap items-center gap-1.5 sm:gap-2',
+          !compact && 'rounded-lg border border-white/[0.08] bg-[#0e1015] px-2.5 py-2 sm:px-3'
         )}
       >
         <div className="relative" ref={dropdownRef}>
@@ -269,7 +269,7 @@ export function SavedFilterBar({
           </button>
 
           {menuOpen ? (
-            <div className="absolute left-0 top-full z-40 mt-1.5 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-white/[0.1] bg-[#111318] p-2 shadow-2xl">
+            <div className="fixed inset-x-3 z-40 mt-1.5 rounded-lg border border-white/[0.1] bg-[#111318] p-2 shadow-2xl sm:inset-x-auto sm:absolute sm:left-0 sm:top-full sm:w-80">
               <div className="mb-1.5 flex items-center justify-between border-b border-white/[0.08] px-2 pb-1.5">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
                   My {module.replace('_', ' ')} Presets

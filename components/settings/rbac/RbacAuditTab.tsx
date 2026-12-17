@@ -109,8 +109,8 @@ export function RbacAuditTab() {
           onRetry={() => void query.refetch()}
         />
       ) : null}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#111318] p-3.5">
-        <div className="flex flex-1 flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-white/[0.08] bg-[#111318] p-3.5">
+        <div className="flex w-full flex-1 flex-wrap items-center gap-2 sm:w-auto">
           <SearchInput
             value={search}
             onChange={(val) => {
@@ -118,7 +118,7 @@ export function RbacAuditTab() {
               setPage(1);
             }}
             placeholder="Search actor, action, target ID, or reason..."
-            className="w-full sm:w-64"
+            className="w-full sm:min-w-[200px] sm:flex-1 sm:max-w-xs"
           />
 
           <select
@@ -127,7 +127,7 @@ export function RbacAuditTab() {
               setModuleFilter(e.target.value);
               setPage(1);
             }}
-            className="h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs text-zinc-200 focus:border-violet-500/70 focus:outline-none"
+            className="h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs text-zinc-200 focus:border-violet-500/70 focus:outline-none sm:w-auto"
           >
             <option value="all">All Modules</option>
             <option value="users">Users</option>
@@ -148,7 +148,7 @@ export function RbacAuditTab() {
               setUserIdFilter(e.target.value);
               setPage(1);
             }}
-            className="h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs text-zinc-200 focus:border-violet-500/70 focus:outline-none"
+            className="h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs text-zinc-200 focus:border-violet-500/70 focus:outline-none sm:w-auto"
           >
             <option value="all">All Actors</option>
             {facets.actors.map((a) => (
@@ -164,7 +164,7 @@ export function RbacAuditTab() {
               setRoleFilter(e.target.value);
               setPage(1);
             }}
-            className="h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs text-zinc-200 focus:border-violet-500/70 focus:outline-none"
+            className="h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs text-zinc-200 focus:border-violet-500/70 focus:outline-none sm:w-auto"
           >
             <option value="all">All Roles</option>
             {facets.roles.map((r) => (
@@ -176,7 +176,7 @@ export function RbacAuditTab() {
         </div>
 
         {canExport ? (
-          <div className="flex items-center gap-2">
+          <div className="flex w-full items-center gap-2 sm:w-auto">
             <button
               type="button"
               disabled={exportingCsv}
@@ -200,7 +200,7 @@ export function RbacAuditTab() {
                   setExportingCsv(false);
                 }
               }}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-50"
+              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-50 sm:w-auto whitespace-nowrap"
             >
               {exportingCsv ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -220,7 +220,60 @@ export function RbacAuditTab() {
         </span>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-white/[0.08] bg-[#111318]">
+      {/* Mobile Audit Cards */}
+      <div className="space-y-2.5 md:hidden">
+        {logs.length === 0 ? (
+          <div className="rounded-lg border border-white/[0.08] bg-[#111318] px-4 py-10 text-center text-xs text-zinc-500">
+            No audit events match the active filters.
+          </div>
+        ) : (
+          logs.map((log) => (
+            <div
+              key={log._id}
+              className="rounded-lg border border-white/[0.08] bg-[#111318] p-3.5 space-y-2"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-mono-tabular text-xs font-semibold text-violet-300 truncate">
+                    {log.actionType}
+                  </div>
+                  <div className="text-xs text-zinc-200">
+                    <span className="font-medium">{log.userName}</span>
+                    {log.roleName ? (
+                      <span className="text-zinc-500"> · {log.roleName}</span>
+                    ) : null}
+                  </div>
+                </div>
+                <span className="font-mono-tabular text-[11px] text-zinc-500 shrink-0">
+                  {formatDateTimeDamascus(log.timestamp)}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.05] pt-2 text-[11px] text-zinc-400">
+                <span>
+                  {log.module || 'system'} · {log.entityType}
+                </span>
+                {log.entityId ? (
+                  <span className="font-mono-tabular text-zinc-500 truncate max-w-[140px]">
+                    ID: {log.entityId}
+                  </span>
+                ) : null}
+              </div>
+              {log.reason ? (
+                <div dir="auto" className="text-xs text-zinc-300">
+                  {log.reason}
+                </div>
+              ) : null}
+              {log.newValues ? (
+                <div className="truncate font-mono-tabular text-[10px] text-zinc-500">
+                  {JSON.stringify(log.newValues).slice(0, 120)}
+                </div>
+              ) : null}
+            </div>
+          ))
+        )}
+      </div>
+
+      <div className="hidden overflow-x-auto rounded-lg border border-white/[0.08] bg-[#111318] md:block">
         <table className="w-full border-collapse text-left text-xs">
           <thead className="border-b border-white/[0.08] bg-[#161920] text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
             <tr>
@@ -285,7 +338,7 @@ export function RbacAuditTab() {
       </div>
 
       {pagination.totalPages > 1 ? (
-        <div className="flex items-center justify-between text-xs text-zinc-400">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
           <span>
             Page {pagination.page} of {pagination.totalPages} ({pagination.total} events)
           </span>

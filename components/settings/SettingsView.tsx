@@ -141,12 +141,12 @@ export function SettingsView() {
       />
 
       {/* Top Section Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.08] pb-3">
+      <div className="flex w-full items-center gap-1.5 overflow-x-auto border-b border-white/[0.08] pb-3">
         <button
           type="button"
           onClick={() => setSelectedSection('general')}
           className={cn(
-            'inline-flex items-center gap-2 rounded-md border px-3.5 py-2 text-xs font-medium transition-colors',
+            'inline-flex items-center gap-2 rounded-md border px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap',
             activeSection === 'general'
               ? 'border-violet-500/35 bg-violet-500/15 text-violet-200'
               : 'border-transparent text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
@@ -161,7 +161,7 @@ export function SettingsView() {
             type="button"
             onClick={() => setSelectedSection('access')}
             className={cn(
-              'inline-flex items-center gap-2 rounded-md border px-3.5 py-2 text-xs font-medium transition-colors',
+              'inline-flex items-center gap-2 rounded-md border px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap',
               activeSection === 'access'
                 ? 'border-violet-500/35 bg-violet-500/15 text-violet-200'
                 : 'border-transparent text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
@@ -190,7 +190,7 @@ export function SettingsView() {
               ) : settings ? (
                 <form
                   onSubmit={handleSaveSettings}
-                  className="space-y-4 rounded-lg border border-white/[0.08] bg-[#111318] p-5"
+                  className="space-y-4 rounded-lg border border-white/[0.08] bg-[#111318] p-4 sm:p-5"
                 >
                   {settingsQuery.isError ? (
                     <ErrorState
@@ -215,6 +215,7 @@ export function SettingsView() {
                       </label>
                       <input
                         type="text"
+                        dir="auto"
                         required
                         disabled={!canUpdateGeneral}
                         value={settings.companyName}
@@ -230,6 +231,7 @@ export function SettingsView() {
                       </label>
                       <input
                         type="text"
+                        dir="auto"
                         required
                         disabled={!canUpdateGeneral}
                         value={settings.projectName}
@@ -248,6 +250,7 @@ export function SettingsView() {
                       </label>
                       <input
                         type="text"
+                        dir="auto"
                         required
                         disabled={!canUpdateGeneral}
                         value={settings.shiftName}
@@ -279,6 +282,7 @@ export function SettingsView() {
                     </label>
                     <input
                       type="text"
+                      dir="auto"
                       disabled={!canUpdateGeneral}
                       value={settings.preparedByDefault}
                       onChange={(e) =>
@@ -297,10 +301,11 @@ export function SettingsView() {
                     </label>
                     <textarea
                       rows={2}
+                      dir="auto"
                       disabled={!canUpdateGeneral}
                       value={workerCatsText}
                       onChange={(e) => setWorkerCatsOverride(e.target.value)}
-                      className="mt-1 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] p-2.5 text-xs text-zinc-100 focus:border-violet-500/70 focus:outline-none disabled:opacity-60"
+                      className="font-arabic mt-1 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] p-2.5 text-xs text-zinc-100 focus:border-violet-500/70 focus:outline-none disabled:opacity-60"
                     />
                   </div>
 
@@ -310,10 +315,11 @@ export function SettingsView() {
                     </label>
                     <textarea
                       rows={2}
+                      dir="auto"
                       disabled={!canUpdateGeneral}
                       value={machineryCatsText}
                       onChange={(e) => setMachineryCatsOverride(e.target.value)}
-                      className="mt-1 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] p-2.5 text-xs text-zinc-100 focus:border-violet-500/70 focus:outline-none disabled:opacity-60"
+                      className="font-arabic mt-1 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] p-2.5 text-xs text-zinc-100 focus:border-violet-500/70 focus:outline-none disabled:opacity-60"
                     />
                   </div>
 
@@ -342,7 +348,7 @@ export function SettingsView() {
           <div className={cn('space-y-5', canViewGeneral ? 'lg:col-span-5' : 'lg:col-span-12')}>
             <form
               onSubmit={handleChangePassword}
-              className="space-y-3 rounded-lg border border-white/[0.08] bg-[#111318] p-5"
+              className="space-y-3 rounded-lg border border-white/[0.08] bg-[#111318] p-4 sm:p-5"
             >
               <div className="flex items-center gap-2">
                 <KeyRound className="h-4 w-4 text-violet-400" />
@@ -383,14 +389,14 @@ export function SettingsView() {
               <button
                 type="submit"
                 disabled={changingPassword}
-                className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3.5 py-2 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-50"
+                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[#161920] px-3.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-50"
               >
                 {changingPassword ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                 {changingPassword ? 'Updating...' : 'Update Password'}
               </button>
             </form>
 
-            <div className="space-y-1.5 rounded-lg border border-white/[0.08] bg-[#111318] p-5 text-xs text-zinc-400">
+            <div className="space-y-1.5 rounded-lg border border-white/[0.08] bg-[#111318] p-4 sm:p-5 text-xs text-zinc-400">
               <div className="flex items-center gap-2 font-display text-sm font-semibold text-zinc-100">
                 <Database className="h-4 w-4 text-violet-400" />
                 Backup &amp; Recovery Guidance
@@ -398,11 +404,11 @@ export function SettingsView() {
               <p>
                 Enable automated MongoDB Atlas Continuous Cloud Backups or daily snapshots on your cluster.
               </p>
-              <p>
+              <p className="leading-relaxed">
                 For manual point-in-time archive exports, run{' '}
-                <span className="font-mono-tabular text-zinc-300">
+                <code className="font-mono-tabular break-all text-zinc-300">
                   mongodump --uri=&quot;$MONGODB_URI&quot; --gzip --archive=asik-t2-backup.gz
-                </span>{' '}
+                </code>{' '}
                 and verify restore into a staging database quarterly.
               </p>
             </div>

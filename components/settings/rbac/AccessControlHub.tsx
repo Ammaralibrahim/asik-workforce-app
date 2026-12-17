@@ -6,6 +6,7 @@ import { History, Shield, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { usePermissions } from '@/hooks/use-permissions';
 import { apiFetch } from '@/lib/client-api';
+import { StatCard } from '@/components/ui/PagePrimitives';
 import { AccessDeniedState } from '@/components/ui/PermissionGate';
 import { UsersManagementTab } from './UsersManagementTab';
 import { RolesManagementTab } from './RolesManagementTab';
@@ -84,40 +85,34 @@ export function AccessControlHub() {
   return (
     <div className="space-y-5">
       {/* KPI Header */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-lg border border-white/[0.08] bg-[#111318] p-3.5">
-          <div className="text-[11px] font-medium text-zinc-400">Total Users</div>
-          <div className="mt-1 font-mono-tabular text-xl font-semibold text-zinc-100">
-            {userSummary ? userSummary.totalUsers : '—'}
-          </div>
-        </div>
-        <div className="rounded-lg border border-white/[0.08] bg-[#111318] p-3.5">
-          <div className="text-[11px] font-medium text-zinc-400">Active Accounts</div>
-          <div className="mt-1 font-mono-tabular text-xl font-semibold text-emerald-400">
-            {userSummary ? userSummary.activeUsers : '—'}
-          </div>
-        </div>
-        <div className="rounded-lg border border-white/[0.08] bg-[#111318] p-3.5">
-          <div className="text-[11px] font-medium text-zinc-400">Defined Roles</div>
-          <div className="mt-1 font-mono-tabular text-xl font-semibold text-zinc-100">
-            {roles.length > 0 ? roles.length : '—'}
-            {customRolesCount > 0 ? (
-              <span className="ml-1.5 text-xs font-normal text-violet-300">
-                ({customRolesCount} custom)
-              </span>
-            ) : null}
-          </div>
-        </div>
-        <div className="rounded-lg border border-white/[0.08] bg-[#111318] p-3.5">
-          <div className="text-[11px] font-medium text-zinc-400">Per-User Overrides</div>
-          <div className="mt-1 font-mono-tabular text-xl font-semibold text-violet-300">
-            {userSummary ? userSummary.withOverrides : '—'}
-          </div>
-        </div>
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <StatCard
+          variant="compact"
+          label="Total Users"
+          value={userSummary ? userSummary.totalUsers : '—'}
+        />
+        <StatCard
+          variant="compact"
+          tone="emerald"
+          label="Active Accounts"
+          value={userSummary ? userSummary.activeUsers : '—'}
+        />
+        <StatCard
+          variant="compact"
+          label="Defined Roles"
+          value={roles.length > 0 ? roles.length : '—'}
+          subtext={customRolesCount > 0 ? `${customRolesCount} custom role(s)` : undefined}
+        />
+        <StatCard
+          variant="compact"
+          tone="violet"
+          label="Per-User Overrides"
+          value={userSummary ? userSummary.withOverrides : '—'}
+        />
       </div>
 
       {/* Sub-tabs */}
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-white/[0.08] pb-2">
+      <div className="flex w-full items-center gap-1.5 overflow-x-auto border-b border-white/[0.08] pb-2">
         {availableTabs.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -127,7 +122,7 @@ export function AccessControlHub() {
               type="button"
               onClick={() => setSelectedTab(tab.id)}
               className={cn(
-                'inline-flex items-center gap-2 rounded-md border px-3.5 py-2 text-xs font-medium transition-colors',
+                'inline-flex items-center gap-2 rounded-md border px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap',
                 active
                   ? 'border-violet-500/30 bg-violet-500/15 text-violet-200'
                   : 'border-transparent text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'

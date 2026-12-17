@@ -100,10 +100,11 @@ export function OperationalCalendarView() {
   const [incompleteOnly, setIncompleteOnly] = useState(false);
   const [reviewOnly, setReviewOnly] = useState(false);
 
-  const [drawerOpen, setDrawerOpen] = useState<boolean>(true);
+  // Separate desktop pinned inspector from mobile bottom-sheet so mobile never auto-blocks the calendar on initial render
+  const [desktopDrawerOpen, setDesktopDrawerOpen] = useState<boolean>(true);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState<boolean>(false);
   const [filterPopoverOpen, setFilterPopoverOpen] = useState(false);
 
-  // Agenda cursor pagination state (scoped cleanly by range + filter key)
   const [agendaBatch, setAgendaBatch] = useState<{
     scopeKey: string;
     cursor: string | null;
@@ -117,7 +118,6 @@ export function OperationalCalendarView() {
   const filterPopoverRef = useRef<HTMLDivElement | null>(null);
   const copy = CALENDAR_COPY[locale];
 
-  // Hydrate initial date / view cleanly from URL query params without useSearchParams suspense pitfalls
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const timer = setTimeout(() => {
@@ -295,10 +295,13 @@ export function OperationalCalendarView() {
     setSelectedDate(todayStr);
   };
 
-  const handleSelectDate = (date: string) => {
+  const handleSelectDate = (date: string, openMobileInspector = false) => {
     setSelectedDate(date);
     setAnchorDate(date);
-    setDrawerOpen(true);
+    setDesktopDrawerOpen(true);
+    if (openMobileInspector) {
+      setMobileSheetOpen(true);
+    }
   };
 
   const toggleCategory = (cat: CalendarCategoryFilter) => {
@@ -355,7 +358,6 @@ export function OperationalCalendarView() {
     router.push(href);
   };
 
-  // Visible range summary KPIs (computed only over current month/week days in scope)
   const periodStats = useMemo(() => {
     const days = rangeQuery.data?.days ?? [];
     const scoped =
@@ -414,7 +416,7 @@ export function OperationalCalendarView() {
 
   if (!canAccessCalendar) {
     return (
-      <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-6 text-sm text-rose-200">
+      <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-5 text-sm text-rose-200">
         Access denied. Your account does not have view permissions for operational calendar modules.
       </div>
     );
@@ -431,41 +433,40 @@ export function OperationalCalendarView() {
         : formatCalendarMonthHeading(anchorDate, locale);
 
   const dayMap = new Map((rangeQuery.data?.days ?? []).map((d) => [d.date, d]));
+  const selectedDaySummary = dayMap.get(selectedDate);
 
   return (
     <section
       dir={copy.dir}
       className={cn(
-        'space-y-4',
+        'space-y-3.5 sm:space-y-4',
         locale === 'ar' ? 'font-arabic' : ''
       )}
     >
-      {/* Top Operational Calendar Header */}
-      <div className="rounded-lg border border-white/[0.08] bg-[#111318] p-4 sm:p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-md border border-violet-500/35 bg-violet-500/15 text-violet-300">
-                <CalendarDays className="h-4 w-4" />
-              </div>
-              <div>
-                <h1 className="font-display text-lg font-semibold tracking-tight text-zinc-100">
-                  {copy.title}
-                </h1>
-                <p className="text-xs text-zinc-400">{copy.subtitle}</p>
-              </div>
+      {/* Top Operational Calendar Command Panel */}
+      <div className="rounded-lg border border-white/[0.08] bg-[#111318] p-3.5 sm:p-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-violet-500/35 bg-violet-500/15 text-violet-300">
+              <CalendarDays className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="font-display truncate text-base font-semibold tracking-tight text-zinc-100 sm:text-lg">
+                {copy.title}
+              </h1>
+              <p className="truncate text-[11px] text-zinc-400">{copy.subtitle}</p>
             </div>
           </div>
 
-          {/* Language, Refresh & View Selector */}
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Language, View Switcher & Refresh */}
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             {/* Segmented EN / عربي toggle */}
-            <div className="inline-flex items-center rounded-md border border-white/[0.08] bg-[#161920] p-0.5">
+            <div className="inline-flex h-8 items-center rounded-md border border-white/[0.08] bg-[#161920] p-0.5">
               <button
                 type="button"
                 onClick={() => setLocale('en')}
                 className={cn(
-                  'inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium transition-colors',
+                  'inline-flex h-7 items-center gap-1 rounded px-2 text-xs font-medium transition-colors',
                   locale === 'en'
                     ? 'bg-violet-600 text-white'
                     : 'text-zinc-400 hover:text-zinc-100'
@@ -478,7 +479,7 @@ export function OperationalCalendarView() {
                 type="button"
                 onClick={() => setLocale('ar')}
                 className={cn(
-                  'rounded px-2.5 py-1 text-xs font-medium transition-colors',
+                  'h-7 rounded px-2 text-xs font-medium transition-colors',
                   locale === 'ar'
                     ? 'bg-violet-600 text-white'
                     : 'text-zinc-400 hover:text-zinc-100'
@@ -489,16 +490,16 @@ export function OperationalCalendarView() {
             </div>
 
             {/* Segmented View Switcher */}
-            <div className="inline-flex items-center rounded-md border border-white/[0.08] bg-[#161920] p-0.5">
+            <div className="inline-flex h-8 items-center rounded-md border border-white/[0.08] bg-[#161920] p-0.5">
               {(['month', 'week', 'day', 'agenda'] as CalendarViewMode[]).map((mode) => (
                 <button
                   key={mode}
                   type="button"
                   onClick={() => setView(mode)}
                   className={cn(
-                    'rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap',
+                    'h-7 rounded px-2 text-xs font-medium transition-colors whitespace-nowrap sm:px-2.5',
                     view === mode
-                      ? 'bg-violet-500/25 text-violet-100 border border-violet-500/40'
+                      ? 'border border-violet-500/40 bg-violet-500/25 text-violet-100'
                       : 'border border-transparent text-zinc-400 hover:text-zinc-200'
                   )}
                 >
@@ -519,34 +520,34 @@ export function OperationalCalendarView() {
                   isFetchingActive && 'animate-spin text-violet-400'
                 )}
               />
-              <span>{copy.refresh}</span>
+              <span className="hidden sm:inline">{copy.refresh}</span>
             </button>
           </div>
         </div>
 
         {/* Navigation Row & Filters */}
-        <div className="mt-4 flex flex-col gap-3 border-t border-white/[0.08] pt-3.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-3 flex flex-col gap-2.5 border-t border-white/[0.08] pt-3 lg:flex-row lg:items-center lg:justify-between">
           {/* Period Navigator */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center rounded-md border border-white/[0.08] bg-[#161920]">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <div className="inline-flex h-8 items-center rounded-md border border-white/[0.08] bg-[#161920]">
               <button
                 type="button"
                 onClick={() => navigatePeriod(-1)}
                 aria-label="Previous period"
-                className="flex h-8 w-8 items-center justify-center border-e border-white/[0.08] text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100"
+                className="flex h-full w-8 items-center justify-center border-e border-white/[0.08] text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100"
               >
-                <PrevIcon className="h-4 w-4" />
+                <PrevIcon className="h-3.5 w-3.5" />
               </button>
-              <div className="min-w-[165px] px-3 text-center text-xs font-semibold text-zinc-100">
+              <div className="min-w-[138px] px-2.5 text-center text-xs font-semibold text-zinc-100 sm:min-w-[165px] sm:px-3">
                 {periodHeading}
               </div>
               <button
                 type="button"
                 onClick={() => navigatePeriod(1)}
                 aria-label="Next period"
-                className="flex h-8 w-8 items-center justify-center border-s border-white/[0.08] text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100"
+                className="flex h-full w-8 items-center justify-center border-s border-white/[0.08] text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100"
               >
-                <NextIcon className="h-4 w-4" />
+                <NextIcon className="h-3.5 w-3.5" />
               </button>
             </div>
 
@@ -554,7 +555,7 @@ export function OperationalCalendarView() {
               type="button"
               onClick={jumpToToday}
               className={cn(
-                'h-8 rounded-md border px-3 text-xs font-medium transition-colors whitespace-nowrap',
+                'h-8 rounded-md border px-2.5 text-xs font-medium transition-colors whitespace-nowrap sm:px-3',
                 selectedDate === todayStr && anchorDate.slice(0, 7) === todayStr.slice(0, 7)
                   ? 'border-violet-500/40 bg-violet-500/15 text-violet-200'
                   : 'border-white/[0.08] bg-[#161920] text-zinc-300 hover:border-white/[0.16] hover:text-zinc-100'
@@ -563,8 +564,8 @@ export function OperationalCalendarView() {
               {copy.today}
             </button>
 
-            <label className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-2.5 text-xs text-zinc-300">
-              <CalendarIcon className="h-3.5 w-3.5 text-zinc-400" />
+            <label className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-2 text-xs text-zinc-300">
+              <CalendarIcon className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
               <input
                 type="date"
                 value={selectedDate}
@@ -574,18 +575,18 @@ export function OperationalCalendarView() {
                     setAnchorDate(e.target.value);
                   }
                 }}
-                className="font-mono-tabular bg-transparent text-xs text-zinc-100 focus:outline-none"
+                className="font-mono-tabular w-[112px] bg-transparent text-xs text-zinc-100 focus:outline-none sm:w-auto"
               />
             </label>
           </div>
 
-          {/* Multi-Category Filter Popover Trigger */}
-          <div className="relative flex flex-wrap items-center gap-2" ref={filterPopoverRef}>
+          {/* Multi-Category Filter Popover & Active Chips */}
+          <div className="relative flex flex-wrap items-center gap-1.5" ref={filterPopoverRef}>
             <button
               type="button"
               onClick={() => setFilterPopoverOpen((p) => !p)}
               className={cn(
-                'inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors whitespace-nowrap',
+                'inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors whitespace-nowrap sm:px-3',
                 hasActiveFilters
                   ? 'border-violet-500/45 bg-violet-500/20 text-violet-200'
                   : 'border-white/[0.08] bg-[#161920] text-zinc-300 hover:border-white/[0.16] hover:text-zinc-100'
@@ -603,8 +604,8 @@ export function OperationalCalendarView() {
             {filterPopoverOpen ? (
               <div
                 className={cn(
-                  'absolute top-full z-40 mt-1.5 w-72 rounded-lg border border-white/[0.1] bg-[#111318] p-3 shadow-2xl',
-                  locale === 'ar' ? 'left-0' : 'right-0'
+                  'fixed inset-x-3 z-40 mt-1.5 rounded-lg border border-white/[0.1] bg-[#111318] p-3 shadow-2xl sm:inset-x-auto sm:absolute sm:top-full sm:w-72',
+                  locale === 'ar' ? 'sm:left-0' : 'sm:right-0'
                 )}
               >
                 <div className="mb-2 flex items-center justify-between border-b border-white/[0.08] pb-2">
@@ -622,7 +623,7 @@ export function OperationalCalendarView() {
                   ) : null}
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-1">
                   {ALL_CATEGORIES.map((cat) => {
                     const checked = categories.includes(cat);
                     return (
@@ -642,7 +643,7 @@ export function OperationalCalendarView() {
                   })}
                 </div>
 
-                <div className="mt-2.5 space-y-1.5 border-t border-white/[0.08] pt-2.5">
+                <div className="mt-2 space-y-1 border-t border-white/[0.08] pt-2">
                   <label className="flex cursor-pointer items-center justify-between rounded px-2 py-1 text-xs text-amber-200 hover:bg-white/[0.04]">
                     <span>{copy.incompleteOnly}</span>
                     <input
@@ -665,7 +666,6 @@ export function OperationalCalendarView() {
               </div>
             ) : null}
 
-            {/* Active removable filter buttons */}
             {categories.map((cat) => (
               <button
                 key={cat}
@@ -700,62 +700,62 @@ export function OperationalCalendarView() {
           </div>
         </div>
 
-        {/* Saved Filter Presets Bar */}
-        <div className="mt-3">
+        {/* Saved Filter Presets + Compact Period KPI Strip */}
+        <div className="mt-2.5 flex flex-col gap-2.5 border-t border-white/[0.06] pt-2.5">
           <SavedFilterBar
             module="calendar"
+            compact
             currentConfig={currentFilterConfig}
             onApplyFilter={applySavedFilter}
             onResetFilters={resetAllFilters}
             hasActiveFilters={hasActiveFilters}
           />
-        </div>
 
-        {/* Period Summary Strip */}
-        {(view === 'month' || view === 'week') && !rangeQuery.isLoading ? (
-          <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <div className="rounded-md border border-white/[0.07] bg-[#161920] px-3 py-2">
-              <div className="text-[11px] text-zinc-400">{copy.activeDaysMetric}</div>
-              <div className="font-mono-tabular mt-0.5 text-base font-semibold text-zinc-100">
-                {periodStats.activeDays}
+          {(view === 'month' || view === 'week') && !rangeQuery.isLoading ? (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="flex items-center justify-between rounded-md border border-white/[0.07] bg-[#0c0e12] px-3 py-1.5">
+                <span className="text-[11px] text-zinc-400">{copy.activeDaysMetric}</span>
+                <span className="font-mono-tabular text-sm font-semibold text-zinc-100">
+                  {periodStats.activeDays}
+                </span>
+              </div>
+              <div className="flex items-center justify-between rounded-md border border-white/[0.07] bg-[#0c0e12] px-3 py-1.5">
+                <span className="text-[11px] text-zinc-400">{copy.loggedMachineryMetric}</span>
+                <span className="font-mono-tabular text-sm font-semibold text-zinc-100">
+                  {periodStats.totalMachineryShifts}
+                </span>
+              </div>
+              <div className="flex items-center justify-between rounded-md border border-white/[0.07] bg-[#0c0e12] px-3 py-1.5">
+                <span className="text-[11px] text-zinc-400">{copy.incompleteAlertsMetric}</span>
+                <span
+                  className={cn(
+                    'font-mono-tabular text-sm font-semibold',
+                    periodStats.incompleteAlerts > 0 ? 'text-amber-300' : 'text-emerald-400'
+                  )}
+                >
+                  {periodStats.incompleteAlerts}
+                </span>
+              </div>
+              <div className="flex items-center justify-between rounded-md border border-white/[0.07] bg-[#0c0e12] px-3 py-1.5">
+                <span className="text-[11px] text-zinc-400">{copy.reviewDaysMetric}</span>
+                <span
+                  className={cn(
+                    'font-mono-tabular text-sm font-semibold',
+                    periodStats.reviewDays > 0 ? 'text-violet-300' : 'text-zinc-200'
+                  )}
+                >
+                  {periodStats.reviewDays}
+                </span>
               </div>
             </div>
-            <div className="rounded-md border border-white/[0.07] bg-[#161920] px-3 py-2">
-              <div className="text-[11px] text-zinc-400">{copy.loggedMachineryMetric}</div>
-              <div className="font-mono-tabular mt-0.5 text-base font-semibold text-zinc-100">
-                {periodStats.totalMachineryShifts}
-              </div>
-            </div>
-            <div className="rounded-md border border-white/[0.07] bg-[#161920] px-3 py-2">
-              <div className="text-[11px] text-zinc-400">{copy.incompleteAlertsMetric}</div>
-              <div
-                className={cn(
-                  'font-mono-tabular mt-0.5 text-base font-semibold',
-                  periodStats.incompleteAlerts > 0 ? 'text-amber-300' : 'text-emerald-400'
-                )}
-              >
-                {periodStats.incompleteAlerts}
-              </div>
-            </div>
-            <div className="rounded-md border border-white/[0.07] bg-[#161920] px-3 py-2">
-              <div className="text-[11px] text-zinc-400">{copy.reviewDaysMetric}</div>
-              <div
-                className={cn(
-                  'font-mono-tabular mt-0.5 text-base font-semibold',
-                  periodStats.reviewDays > 0 ? 'text-violet-300' : 'text-zinc-200'
-                )}
-              >
-                {periodStats.reviewDays}
-              </div>
-            </div>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </div>
 
-      {/* Explicit Error Panel (Never renders error as empty operational day) */}
+      {/* Explicit Error Panel */}
       {errInfo ? (
-        <div className="rounded-lg border border-rose-500/35 bg-rose-500/10 p-5 text-xs">
-          <div className="flex items-start gap-3">
+        <div className="rounded-lg border border-rose-500/35 bg-rose-500/10 p-4 text-xs">
+          <div className="flex items-start gap-2.5">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
             <div className="flex-1">
               <div className="text-sm font-semibold text-rose-200">
@@ -765,7 +765,7 @@ export function OperationalCalendarView() {
               <button
                 type="button"
                 onClick={activeQueryRefetch}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-rose-400/35 bg-rose-500/15 px-3 py-1.5 font-medium text-rose-100 hover:bg-rose-500/25"
+                className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-md border border-rose-400/35 bg-rose-500/15 px-3 font-medium text-rose-100 hover:bg-rose-500/25"
               >
                 <RotateCw className="h-3.5 w-3.5" />
                 {copy.retry}
@@ -778,38 +778,164 @@ export function OperationalCalendarView() {
       {/* Main Content + Desktop Contextual Side Inspector */}
       <div
         className={cn(
-          'grid grid-cols-1 gap-4 items-start',
-          drawerOpen && view !== 'day' ? 'xl:grid-cols-[1fr_390px]' : ''
+          'grid grid-cols-1 items-start gap-4',
+          desktopDrawerOpen && view !== 'day' ? 'xl:grid-cols-[1fr_380px]' : ''
         )}
       >
         <div className="min-w-0">
           {/* MONTH VIEW */}
           {view === 'month' ? (
             rangeQuery.isLoading && !rangeQuery.data ? (
-              <div className="grid grid-cols-7 gap-2 rounded-lg border border-white/[0.08] bg-[#111318] p-4">
+              <div className="grid grid-cols-7 gap-1.5 rounded-lg border border-white/[0.08] bg-[#111318] p-3">
                 {Array.from({ length: 35 }).map((_, i) => (
                   <div
                     key={i}
-                    className="h-28 animate-pulse rounded-md border border-white/[0.05] bg-[#161920]"
+                    className="h-14 animate-pulse rounded-md border border-white/[0.05] bg-[#161920] md:h-24"
                   />
                 ))}
               </div>
             ) : (
-              <div className="overflow-x-auto rounded-lg border border-white/[0.08] bg-[#111318]">
-                <div className="min-w-[680px]">
-                  {/* Weekday Header Row (Sat - Fri) */}
+              <>
+                {/* Mobile Month Matrix + Selected Day Card (< md) */}
+                <div className="space-y-3 md:hidden">
+                  <div className="overflow-hidden rounded-lg border border-white/[0.08] bg-[#111318]">
+                    <div className="grid grid-cols-7 border-b border-white/[0.08] bg-[#0c0e12]">
+                      {copy.weekdaysShort.map((wd) => (
+                        <div
+                          key={wd}
+                          className="py-2 text-center text-[10px] font-semibold uppercase tracking-wider text-zinc-400"
+                        >
+                          {wd.slice(0, 3)}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-7 gap-px bg-white/[0.05]">
+                      {(rangeQuery.data?.days ?? []).map((day) => {
+                        const inMonth =
+                          day.date >= monthBounds.monthStart &&
+                          day.date <= monthBounds.monthEnd;
+                        const isToday = day.date === todayStr;
+                        const isSelected = day.date === selectedDate;
+                        const dayNum = Number(day.date.slice(8, 10));
+
+                        return (
+                          <button
+                            key={day.date}
+                            type="button"
+                            onClick={() => handleSelectDate(day.date, false)}
+                            className={cn(
+                              'flex min-h-[46px] flex-col items-center justify-center gap-1 py-1.5 transition-colors focus:outline-none',
+                              inMonth ? 'bg-[#111318]' : 'bg-[#0b0d11] opacity-45',
+                              isSelected &&
+                                'bg-violet-500/15 ring-1 ring-inset ring-violet-400',
+                              !day.matchesFilters && 'opacity-30'
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                'font-mono-tabular flex h-6 w-6 items-center justify-center rounded text-xs font-semibold',
+                                isToday
+                                  ? 'bg-violet-600 text-white'
+                                  : isSelected
+                                    ? 'text-violet-200'
+                                    : 'text-zinc-200'
+                              )}
+                            >
+                              {dayNum}
+                            </span>
+                            <div className="flex h-1.5 items-center gap-0.5">
+                              {day.hasAnyActivityRecord ? (
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                              ) : null}
+                              {day.incompleteTotal > 0 ? (
+                                <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                              ) : null}
+                              {day.requiresReview ? (
+                                <span className="h-1.5 w-1.5 rounded-full bg-violet-400" />
+                              ) : null}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Selected Day Operational Card (Mobile) */}
+                  <div className="rounded-lg border border-white/[0.08] bg-[#111318] p-3.5">
+                    <div className="flex items-start justify-between gap-2 border-b border-white/[0.07] pb-2.5">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono-tabular text-xs font-semibold text-violet-300">
+                            {selectedDate}
+                          </span>
+                          {selectedDate === todayStr ? (
+                            <span className="rounded bg-violet-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                              {copy.today}
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="mt-0.5 text-xs font-medium text-zinc-200">
+                          {formatCalendarFullDate(selectedDate, locale)}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectDate(selectedDate, true)}
+                        className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md bg-violet-600 px-3 text-xs font-medium text-white hover:bg-violet-500"
+                      >
+                        <span>{copy.inspectDay}</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    {!selectedDaySummary || !selectedDaySummary.hasAnyActivityRecord ? (
+                      <div className="py-4 text-center text-xs text-zinc-500">
+                        {copy.noActivity}
+                      </div>
+                    ) : (
+                      <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
+                        <div className="rounded border border-white/[0.06] bg-[#0c0e12] p-2">
+                          <div className="text-[10px] text-zinc-400">{copy.tabs.attendance}</div>
+                          <div className="font-mono-tabular mt-0.5 font-semibold text-emerald-300">
+                            {selectedDaySummary.attendance
+                              ? `${selectedDaySummary.attendance.present + selectedDaySummary.attendance.late}/${selectedDaySummary.attendance.totalRecorded}`
+                              : '—'}
+                          </div>
+                        </div>
+                        <div className="rounded border border-white/[0.06] bg-[#0c0e12] p-2">
+                          <div className="text-[10px] text-zinc-400">{copy.tabs.distribution}</div>
+                          <div className="font-mono-tabular mt-0.5 font-semibold text-sky-300">
+                            {selectedDaySummary.distribution
+                              ? `${selectedDaySummary.distribution.assignedCount}`
+                              : '—'}
+                          </div>
+                        </div>
+                        <div className="rounded border border-white/[0.06] bg-[#0c0e12] p-2">
+                          <div className="text-[10px] text-zinc-400">{copy.tabs.machinery}</div>
+                          <div className="font-mono-tabular mt-0.5 font-semibold text-violet-300">
+                            {selectedDaySummary.machinery
+                              ? formatMinutesToHHMM(selectedDaySummary.machinery.totalWorkingMinutes)
+                              : '—'}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Desktop / Tablet 7-Column Month Grid (>= md) */}
+                <div className="hidden overflow-hidden rounded-lg border border-white/[0.08] bg-[#111318] md:block">
                   <div className="grid grid-cols-7 border-b border-white/[0.08] bg-[#0c0e12]">
                     {copy.weekdaysShort.map((wd) => (
                       <div
                         key={wd}
-                        className="px-2.5 py-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-zinc-400"
+                        className="px-2.5 py-2 text-center text-[11px] font-semibold uppercase tracking-wider text-zinc-400"
                       >
                         {wd}
                       </div>
                     ))}
                   </div>
 
-                  {/* Day Grid Cells */}
                   <div className="grid grid-cols-7 gap-px bg-white/[0.06]">
                     {(rangeQuery.data?.days ?? []).map((day) => {
                       const inMonth =
@@ -823,21 +949,20 @@ export function OperationalCalendarView() {
                         <button
                           key={day.date}
                           type="button"
-                          onClick={() => handleSelectDate(day.date)}
+                          onClick={() => handleSelectDate(day.date, true)}
                           className={cn(
-                            'group relative flex min-h-[122px] flex-col justify-between p-2.5 text-start transition-colors focus:outline-none',
+                            'group relative flex min-h-[112px] flex-col justify-between p-2.5 text-start transition-colors focus:outline-none',
                             inMonth ? 'bg-[#111318]' : 'bg-[#0b0d11] opacity-55',
                             isSelected &&
-                              'bg-violet-500/[0.09] ring-2 ring-inset ring-violet-500/75',
+                              'bg-violet-500/[0.09] ring-2 ring-inset ring-violet-500/80',
                             !isSelected && 'hover:bg-[#161920]',
-                            !day.matchesFilters && 'opacity-35'
+                            !day.matchesFilters && 'opacity-30'
                           )}
                         >
-                          {/* Cell Header */}
                           <div className="flex w-full items-center justify-between gap-1">
                             <span
                               className={cn(
-                                'font-mono-tabular inline-flex h-6 min-w-[24px] items-center justify-center rounded px-1 text-xs font-semibold',
+                                'font-mono-tabular inline-flex h-5.5 min-w-[22px] items-center justify-center rounded px-1 text-xs font-semibold',
                                 isToday
                                   ? 'bg-violet-600 text-white'
                                   : inMonth
@@ -866,10 +991,9 @@ export function OperationalCalendarView() {
                             ) : null}
                           </div>
 
-                          {/* Cell Operational Indicators (Strict Missing-Record Distinction) */}
-                          <div className="mt-2 w-full space-y-1">
+                          <div className="mt-1.5 w-full space-y-1">
                             {!day.hasAnyActivityRecord ? (
-                              <div className="pt-2 text-[11px] text-zinc-600">
+                              <div className="pt-2 text-[10px] text-zinc-600">
                                 {copy.noActivity}
                               </div>
                             ) : (
@@ -926,7 +1050,7 @@ export function OperationalCalendarView() {
                     })}
                   </div>
                 </div>
-              </div>
+              </>
             )
           ) : null}
 
@@ -937,7 +1061,7 @@ export function OperationalCalendarView() {
                 {Array.from({ length: 7 }).map((_, i) => (
                   <div
                     key={i}
-                    className="h-64 animate-pulse rounded-lg border border-white/[0.05] bg-[#111318]"
+                    className="h-56 animate-pulse rounded-lg border border-white/[0.05] bg-[#111318]"
                   />
                 ))}
               </div>
@@ -950,13 +1074,13 @@ export function OperationalCalendarView() {
                   return (
                     <div
                       key={dStr}
-                      onClick={() => handleSelectDate(dStr)}
+                      onClick={() => handleSelectDate(dStr, true)}
                       role="button"
                       tabIndex={0}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
-                          handleSelectDate(dStr);
+                          handleSelectDate(dStr, true);
                         }
                       }}
                       className={cn(
@@ -985,11 +1109,11 @@ export function OperationalCalendarView() {
                         </div>
 
                         {!summary || !summary.hasAnyActivityRecord ? (
-                          <div className="py-8 text-center text-xs text-zinc-500">
+                          <div className="py-7 text-center text-xs text-zinc-500">
                             {copy.noActivity}
                           </div>
                         ) : (
-                          <div className="mt-3 space-y-2 text-xs">
+                          <div className="mt-2.5 space-y-2 text-xs">
                             <div className="rounded border border-white/[0.06] bg-[#0c0e12] p-2">
                               <div className="text-[11px] text-zinc-400">
                                 {copy.tabs.attendance}
@@ -1047,14 +1171,14 @@ export function OperationalCalendarView() {
             )
           ) : null}
 
-          {/* DAY VIEW (Dedicated 5-section Operational Dossier) */}
+          {/* DAY VIEW */}
           {view === 'day' ? (
             dayDossierQuery.isLoading ? (
               <div className="space-y-3">
                 {[1, 2, 3, 4, 5].map((i) => (
                   <div
                     key={i}
-                    className="h-32 animate-pulse rounded-lg border border-white/[0.05] bg-[#111318]"
+                    className="h-28 animate-pulse rounded-lg border border-white/[0.05] bg-[#111318]"
                   />
                 ))}
               </div>
@@ -1369,13 +1493,13 @@ export function OperationalCalendarView() {
                   <div
                     key={item.date}
                     className={cn(
-                      'rounded-lg border bg-[#111318] p-4 transition-colors',
+                      'rounded-lg border bg-[#111318] p-3.5 transition-colors sm:p-4',
                       selectedDate === item.date
                         ? 'border-violet-500/50 bg-violet-500/[0.05]'
                         : 'border-white/[0.08]'
                     )}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2">
                       <div className="flex items-center gap-2">
                         <span className="font-mono-tabular text-xs font-semibold text-violet-300">
                           {item.date}
@@ -1386,15 +1510,15 @@ export function OperationalCalendarView() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => handleSelectDate(item.date)}
-                        className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2.5 py-1 text-[11px] font-medium text-zinc-300 hover:text-zinc-100"
+                        onClick={() => handleSelectDate(item.date, true)}
+                        className="inline-flex h-7 items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2.5 text-[11px] font-medium text-zinc-300 hover:text-zinc-100"
                       >
                         <span>{copy.inspectDay}</span>
                         <ArrowUpRight className="h-3 w-3" />
                       </button>
                     </div>
 
-                    <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
                       {item.highlights.map((hl) => (
                         <button
                           key={hl.id}
@@ -1418,7 +1542,7 @@ export function OperationalCalendarView() {
                 ))}
 
                 {agendaNextCursor ? (
-                  <div className="flex items-center justify-between pt-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                     <span className="font-mono-tabular text-xs text-zinc-500">
                       Showing {agendaPages.length} of {agendaTotal} active dates
                     </span>
@@ -1432,7 +1556,7 @@ export function OperationalCalendarView() {
                           prevItems: agendaPages,
                         })
                       }
-                      className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-4 py-2 text-xs font-medium text-zinc-200 hover:border-white/[0.16] disabled:opacity-50"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-3.5 text-xs font-medium text-zinc-200 hover:border-white/[0.16] disabled:opacity-50"
                     >
                       {agendaQuery.isFetching ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin text-violet-400" />
@@ -1447,13 +1571,13 @@ export function OperationalCalendarView() {
         </div>
 
         {/* Desktop Sticky Contextual Drawer */}
-        {drawerOpen && view !== 'day' ? (
-          <div className="hidden xl:block xl:sticky xl:top-20 xl:max-h-[calc(100vh-6.5rem)]">
+        {desktopDrawerOpen && view !== 'day' ? (
+          <div className="hidden xl:block xl:sticky xl:top-16 xl:max-h-[calc(100vh-5rem)]">
             <CalendarDayDrawer
               date={selectedDate}
               locale={locale}
               todayStr={todayStr}
-              onClose={() => setDrawerOpen(false)}
+              onClose={() => setDesktopDrawerOpen(false)}
               onOpenFullDayView={(d) => {
                 setSelectedDate(d);
                 setAnchorDate(d);
@@ -1464,27 +1588,27 @@ export function OperationalCalendarView() {
         ) : null}
       </div>
 
-      {/* Mobile / Tablet Slide-over Inspector Sheet */}
-      {drawerOpen && view !== 'day' ? (
+      {/* Mobile / Tablet Explicit Inspector Sheet (opens only on tap) */}
+      {mobileSheetOpen && view !== 'day' ? (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/75 backdrop-blur-xs xl:hidden"
+          className="fixed inset-0 z-50 flex items-end justify-end bg-black/75 backdrop-blur-xs xl:hidden"
           role="dialog"
           aria-modal="true"
         >
           <div
-            className="flex-1"
-            onClick={() => setDrawerOpen(false)}
+            className="hidden flex-1 sm:block"
+            onClick={() => setMobileSheetOpen(false)}
           />
-          <div className="h-full w-full max-w-md border-s border-white/[0.1] bg-[#111318] shadow-2xl">
+          <div className="h-[88dvh] w-full overflow-hidden rounded-t-2xl border-t border-white/[0.12] bg-[#111318] shadow-2xl sm:h-full sm:max-w-md sm:rounded-none sm:border-s sm:border-t-0">
             <CalendarDayDrawer
               date={selectedDate}
               locale={locale}
               todayStr={todayStr}
-              onClose={() => setDrawerOpen(false)}
+              onClose={() => setMobileSheetOpen(false)}
               onOpenFullDayView={(d) => {
                 setSelectedDate(d);
                 setAnchorDate(d);
-                setDrawerOpen(false);
+                setMobileSheetOpen(false);
                 setView('day');
               }}
             />

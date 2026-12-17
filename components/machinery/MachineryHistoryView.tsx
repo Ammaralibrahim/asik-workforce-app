@@ -530,9 +530,9 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
         />
       ) : null}
       {/* Machinery Profile Header */}
-      <header className="rounded-lg border border-white/[0.08] bg-[#111318] p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div className="min-w-0 space-y-2">
+      <header className="rounded-lg border border-white/[0.08] bg-[#111318] p-4">
+        <div className="flex flex-col gap-3.5 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
               <Link
                 href="/machinery"
@@ -547,17 +547,17 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               <h1
                 dir="auto"
-                className="font-display text-xl font-semibold tracking-tight text-zinc-100 sm:text-2xl"
+                className="font-arabic font-display text-lg font-semibold tracking-tight text-zinc-100 sm:text-xl"
               >
                 {machine.name}
               </h1>
               <StatusBadge status={machine.status} />
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-400">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-zinc-400">
               <span>
                 Type:{' '}
                 <strong dir="auto" className="font-medium text-zinc-200">
@@ -608,7 +608,7 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
               <button
                 type="button"
                 onClick={openEditMachine}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
+                className="inline-flex h-8 sm:h-9 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
               >
                 <Edit3 className="h-3.5 w-3.5" />
                 Edit Machinery
@@ -616,7 +616,7 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
             ) : null}
             <Link
               href="/machinery"
-              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
+              className="inline-flex h-8 sm:h-9 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] whitespace-nowrap"
             >
               <ListChecks className="h-3.5 w-3.5" />
               View Records
@@ -639,7 +639,7 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
                   if (data.period.endDate) setExportEnd(data.period.endDate);
                   setExportOpen(true);
                 }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-3.5 text-xs font-medium text-white hover:bg-violet-500 whitespace-nowrap"
+                className="inline-flex h-8 sm:h-9 items-center gap-1.5 rounded-md bg-violet-600 px-3.5 text-xs font-medium text-white hover:bg-violet-500 whitespace-nowrap"
               >
                 <Download className="h-3.5 w-3.5" />
                 Export History
@@ -680,7 +680,7 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
         <>
           {/* Period Switcher & Synchronized Context */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-white/[0.08] bg-[#111318] p-1">
+            <div className="flex w-full items-center gap-1 overflow-x-auto rounded-lg border border-white/[0.08] bg-[#111318] p-1 sm:inline-flex sm:w-auto">
               {PERIOD_TABS.map((t) => (
                 <button
                   key={t.id}
@@ -714,8 +714,8 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
 
           {period === 'custom' ? (
             <FilterBar>
-              <div className="flex flex-wrap items-center gap-3">
-                <div>
+              <div className="flex w-full flex-wrap items-center gap-3">
+                <div className="w-full sm:w-auto">
                   <label className="block text-[11px] font-medium text-zinc-400">
                     Start Date
                   </label>
@@ -726,10 +726,10 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
                       setCustomStart(e.target.value);
                       setPage(1);
                     }}
-                    className="font-mono-tabular mt-1 h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-xs text-zinc-100"
+                    className="font-mono-tabular mt-1 h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-xs text-zinc-100 sm:w-auto"
                   />
                 </div>
-                <div>
+                <div className="w-full sm:w-auto">
                   <label className="block text-[11px] font-medium text-zinc-400">
                     End Date
                   </label>
@@ -740,7 +740,7 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
                       setCustomEnd(e.target.value);
                       setPage(1);
                     }}
-                    className="font-mono-tabular mt-1 h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-xs text-zinc-100"
+                    className="font-mono-tabular mt-1 h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-xs text-zinc-100 sm:w-auto"
                   />
                 </div>
               </div>
@@ -748,18 +748,23 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
           ) : null}
 
           {/* Core & Additional Statistics Cards */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             <StatCard
+              variant="compact"
+              tone="emerald"
               label="Total Working Days"
               value={stats.totalRecordedWorkingDays}
               subtext="Unique dates with valid hours"
             />
             <StatCard
+              variant="compact"
+              tone="violet"
               label="Total Working Hours"
               value={formatMinutesToHHMM(stats.totalRecordedWorkingMinutes)}
               subtext={`${formatMinutesToDecimalHours(stats.totalRecordedWorkingMinutes)} decimal hrs`}
             />
             <StatCard
+              variant="compact"
               label="Avg Hours / Working Day"
               value={formatMinutesToHHMM(stats.averageWorkingMinutesPerDay)}
               subtext={
@@ -769,6 +774,7 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
               }
             />
             <StatCard
+              variant="compact"
               label="Most Recent Working Date"
               value={stats.mostRecentWorkingDate || 'None'}
               subtext={
@@ -778,6 +784,7 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
               }
             />
             <StatCard
+              variant="compact"
               label="Longest Working Day"
               value={
                 stats.longestWorkingDay
@@ -787,6 +794,7 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
               subtext={stats.longestWorkingDay?.date || 'No valid working days'}
             />
             <StatCard
+              variant="compact"
               label="Shortest Working Day"
               value={
                 stats.shortestWorkingDay
@@ -796,6 +804,7 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
               subtext={stats.shortestWorkingDay?.date || 'No valid working days'}
             />
             <StatCard
+              variant="compact"
               label="Recorded Entries"
               value={stats.totalEntriesCount}
               subtext={
@@ -805,6 +814,8 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
               }
             />
             <StatCard
+              variant="compact"
+              tone={stats.daysWithIncompleteRecords > 0 ? 'amber' : 'default'}
               label="Days With Incomplete Records"
               value={stats.daysWithIncompleteRecords}
               subtext={
@@ -873,7 +884,7 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
                   setSearchInput(val);
                 }}
                 placeholder="Search notes, driver, location, or YYYY-MM-DD..."
-                className="min-w-[220px] flex-1"
+                className="w-full sm:min-w-[220px] sm:flex-1"
               />
               <select
                 value={yearFilter}
@@ -882,7 +893,7 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
                   setPage(1);
                 }}
                 aria-label="Filter by year"
-                className="h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-xs font-medium text-zinc-200 font-mono-tabular"
+                className="h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-xs font-medium text-zinc-200 font-mono-tabular sm:w-auto"
               >
                 <option value="all">All Years</option>
                 {data.availableYears.map((y) => (
@@ -898,7 +909,7 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
                   setPage(1);
                 }}
                 aria-label="Filter by month"
-                className="h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-xs font-medium text-zinc-200"
+                className="h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-xs font-medium text-zinc-200 sm:w-auto"
               >
                 <option value="all">All Months</option>
                 {MONTHS_OPTIONS.map((m) => (
@@ -914,7 +925,7 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
                   setPage(1);
                 }}
                 aria-label="Filter by record status"
-                className="h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-xs font-medium text-zinc-200"
+                className="h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-xs font-medium text-zinc-200 sm:w-auto"
               >
                 <option value="all">All Record Statuses</option>
                 <option value="complete">Complete Working</option>
@@ -930,7 +941,7 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
                   setSort((prev) => (prev === 'desc' ? 'asc' : 'desc'));
                   setPage(1);
                 }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.04]"
+                className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.04] sm:w-auto"
               >
                 <ArrowUpDown className="h-3.5 w-3.5 text-zinc-400" />
                 {sort === 'desc' ? 'Newest first' : 'Oldest first'}
@@ -939,7 +950,7 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
                 <button
                   type="button"
                   onClick={clearAllFilters}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-3 text-xs font-medium text-zinc-300 hover:bg-white/[0.06]"
+                  className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-3 text-xs font-medium text-zinc-300 hover:bg-white/[0.06] sm:w-auto"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   Clear filters
@@ -1251,7 +1262,7 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
             <label className="block text-xs font-medium text-zinc-300">
               File Format
             </label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {(
                 [
                   { id: 'xlsx', label: 'Excel Workbook (.xlsx)' },
@@ -1279,7 +1290,7 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
             <label className="block text-xs font-medium text-zinc-300">
               Export Scope
             </label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               {(
                 [
                   { id: 'all_time', label: 'All Time' },
@@ -1320,7 +1331,7 @@ export function MachineryHistoryView({ machineryId }: { machineryId: string }) {
           ) : null}
 
           {exportScope === 'custom' ? (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-medium text-zinc-300">
                   Start Date *

@@ -32,19 +32,22 @@ export function FormDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-xs sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
         className={cn(
-          'max-h-[90vh] w-full overflow-y-auto rounded-lg border border-white/[0.1] bg-[#111318] shadow-2xl',
+          'flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-white/[0.1] bg-[#111318] shadow-2xl sm:max-h-[90vh] sm:rounded-lg',
           maxWidthClass
         )}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] px-5 py-4">
-          <div>
-            <h2 className="font-display text-base font-semibold text-zinc-100">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-white/[0.08] px-4 py-3.5 sm:px-5">
+          <div className="min-w-0">
+            <h2 className="font-display text-sm font-semibold text-zinc-100 sm:text-base">
               {title}
             </h2>
             {description ? (
@@ -55,12 +58,12 @@ export function FormDialog({
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="rounded-md p-1 text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100 sm:h-8 sm:w-8"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="p-5">{children}</div>
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5">{children}</div>
       </div>
     </div>
   );
@@ -102,11 +105,11 @@ export function ConfirmationDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-xs sm:items-center sm:p-4"
       role="alertdialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-md rounded-lg border border-white/[0.1] bg-[#111318] p-5 shadow-2xl">
+      <div className="w-full max-w-md rounded-t-2xl border border-white/[0.1] bg-[#111318] p-4 shadow-2xl sm:rounded-lg sm:p-5">
         <div className="flex items-start gap-3">
           <div
             className={cn(
@@ -116,20 +119,20 @@ export function ConfirmationDialog({
                 : 'border-amber-500/30 bg-amber-500/10 text-amber-400'
             )}
           >
-            <AlertTriangle className="h-5 w-5" />
+            <AlertTriangle className="h-4.5 w-4.5" />
           </div>
           <div className="min-w-0 flex-1">
-            <h2 className="font-display text-base font-semibold text-zinc-100">
+            <h2 className="font-display text-sm font-semibold text-zinc-100 sm:text-base">
               {title}
             </h2>
-            <div className="mt-3 space-y-2 text-xs text-zinc-400">
+            <div className="mt-2.5 space-y-2 text-xs text-zinc-400">
               <div className="rounded-md border border-white/[0.08] bg-[#0c0e12] p-2.5">
                 <div className="font-semibold text-zinc-200">What will happen</div>
-                <p className="mt-0.5">{whatWillHappen}</p>
+                <p className="mt-0.5 leading-relaxed">{whatWillHappen}</p>
               </div>
               <div className="rounded-md border border-white/[0.08] bg-[#0c0e12] p-2.5">
                 <div className="font-semibold text-zinc-200">Affected records</div>
-                <p className="mt-0.5">{affectedRecords}</p>
+                <p className="mt-0.5 leading-relaxed">{affectedRecords}</p>
               </div>
               <div className="flex items-center justify-between px-0.5 text-xs">
                 <span className="font-medium text-zinc-300">Reversibility:</span>
@@ -141,19 +144,19 @@ export function ConfirmationDialog({
                 >
                   {reversible
                     ? 'Reversible or logged in Activity Log'
-                    : 'Permanent operation (cannot be undone)'}
+                    : 'Permanent operation'}
                 </span>
               </div>
             </div>
           </div>
         </div>
 
-        <div className="mt-5 flex items-center justify-end gap-2.5 border-t border-white/[0.08] pt-4">
+        <div className="mt-4 flex flex-col-reverse gap-2 border-t border-white/[0.08] pt-3.5 sm:flex-row sm:items-center sm:justify-end">
           <button
             type="button"
             disabled={loading}
             onClick={onClose}
-            className="rounded-md border border-white/[0.08] bg-[#161920] px-3.5 py-2 text-xs font-medium text-zinc-300 hover:bg-white/[0.06] whitespace-nowrap"
+            className="h-9 rounded-md border border-white/[0.08] bg-[#161920] px-3.5 text-xs font-medium text-zinc-300 hover:bg-white/[0.06] whitespace-nowrap sm:h-8"
           >
             Cancel
           </button>
@@ -162,7 +165,7 @@ export function ConfirmationDialog({
             disabled={loading}
             onClick={onConfirm}
             className={cn(
-              'rounded-md px-3.5 py-2 text-xs font-medium text-white whitespace-nowrap disabled:opacity-50',
+              'h-9 rounded-md px-3.5 text-xs font-medium text-white whitespace-nowrap disabled:opacity-50 sm:h-8',
               danger
                 ? 'bg-rose-600 hover:bg-rose-500'
                 : 'bg-violet-600 hover:bg-violet-500'

@@ -84,7 +84,7 @@ export function MachineryAnalytics({
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         {/* Monthly Working Hours Chart */}
-        <section className="rounded-lg border border-white/[0.08] bg-[#111318] p-4 xl:col-span-7">
+        <section className="rounded-lg border border-white/[0.08] bg-[#111318] p-3.5 sm:p-4 xl:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-3">
             <div>
               <div className="flex items-center gap-2 text-xs font-semibold text-zinc-100">
@@ -197,13 +197,13 @@ export function MachineryAnalytics({
         </section>
 
         {/* Monthly Activity Calendar */}
-        <section className="rounded-lg border border-white/[0.08] bg-[#111318] p-4 xl:col-span-5">
-          <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
+        <section className="rounded-lg border border-white/[0.08] bg-[#111318] p-3.5 sm:p-4 xl:col-span-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
             <div className="flex items-center gap-2 text-xs font-semibold text-zinc-100">
               <CalendarIcon className="h-4 w-4 text-violet-400" />
               <span>Activity Calendar</span>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 ml-auto">
               <button
                 type="button"
                 onClick={() => shiftCalMonth(-1)}
@@ -212,7 +212,7 @@ export function MachineryAnalytics({
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
               </button>
-              <span className="min-w-[116px] text-center text-xs font-medium text-zinc-200 font-mono-tabular">
+              <span className="min-w-[100px] sm:min-w-[116px] text-center text-xs font-medium text-zinc-200 font-mono-tabular">
                 {formatMonthLabel(calendarMonth)}
               </span>
               <button
@@ -236,7 +236,7 @@ export function MachineryAnalytics({
 
           <div className="grid grid-cols-7 gap-1">
             {Array.from({ length: calendarStartOffset }).map((_, idx) => (
-              <div key={`pad-${idx}`} className="h-11 rounded bg-transparent" />
+              <div key={`pad-${idx}`} className="h-10 sm:h-11 rounded bg-transparent" />
             ))}
             {calendarDays.map((cell) => {
               const isSelected = selectedCalDay?.date === cell.date;
@@ -284,7 +284,7 @@ export function MachineryAnalytics({
                       : `${cell.date}: ${cell.status} (${subLabel})`
                   }
                   className={cn(
-                    'flex h-11 flex-col items-center justify-between rounded border px-1 py-1 text-center transition-colors',
+                    'flex h-10 sm:h-11 flex-col items-center justify-between rounded border px-0.5 sm:px-1 py-1 text-center transition-colors',
                     statusTone,
                     isSelected && 'ring-1 ring-violet-400'
                   )}
@@ -339,7 +339,7 @@ export function MachineryAnalytics({
 
       {/* Daily Working Hours Chart for Selected Period */}
       {dailySeries.length > 0 ? (
-        <section className="rounded-lg border border-white/[0.08] bg-[#111318] p-4">
+        <section className="rounded-lg border border-white/[0.08] bg-[#111318] p-3.5 sm:p-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-3">
             <div>
               <div className="flex items-center gap-2 text-xs font-semibold text-zinc-100">

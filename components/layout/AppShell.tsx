@@ -45,23 +45,34 @@ const SyncQueueModal = dynamic(
   { ssr: false }
 );
 
+type NavGroupKey = 'operations' | 'registry' | 'governance';
+
 interface NavItemConfig {
   href: string;
   label: string;
+  group: NavGroupKey;
   icon: React.ComponentType<{ className?: string }>;
   requiredAnyPermissions?: string[];
 }
+
+const NAV_GROUPS: Array<{ key: NavGroupKey; label: string }> = [
+  { key: 'operations', label: 'Daily Operations' },
+  { key: 'registry', label: 'Registry & Fleet' },
+  { key: 'governance', label: 'Governance' },
+];
 
 const NAV_ITEMS: NavItemConfig[] = [
   {
     href: '/',
     label: 'Dashboard',
+    group: 'operations',
     icon: LayoutDashboard,
     requiredAnyPermissions: ['dashboard.overview.view'],
   },
   {
     href: '/calendar',
     label: 'Operational Calendar',
+    group: 'operations',
     icon: CalendarDays,
     requiredAnyPermissions: [
       'dashboard.overview.view',
@@ -75,6 +86,7 @@ const NAV_ITEMS: NavItemConfig[] = [
   {
     href: '/attendance',
     label: 'Attendance',
+    group: 'operations',
     icon: ClipboardCheck,
     requiredAnyPermissions: [
       'workforce.attendance.view',
@@ -85,6 +97,7 @@ const NAV_ITEMS: NavItemConfig[] = [
   {
     href: '/distribution',
     label: 'Distribution',
+    group: 'operations',
     icon: UsersRound,
     requiredAnyPermissions: [
       'workforce.distribution.view',
@@ -94,6 +107,7 @@ const NAV_ITEMS: NavItemConfig[] = [
   {
     href: '/workers',
     label: 'Workers',
+    group: 'registry',
     icon: HardHat,
     requiredAnyPermissions: [
       'workforce.workers.view',
@@ -104,6 +118,7 @@ const NAV_ITEMS: NavItemConfig[] = [
   {
     href: '/machinery',
     label: 'Machinery',
+    group: 'registry',
     icon: Truck,
     requiredAnyPermissions: [
       'machinery.fleet.view',
@@ -115,6 +130,7 @@ const NAV_ITEMS: NavItemConfig[] = [
   {
     href: '/reports',
     label: 'Reports',
+    group: 'governance',
     icon: FileSpreadsheet,
     requiredAnyPermissions: [
       'reports.center.view',
@@ -125,14 +141,15 @@ const NAV_ITEMS: NavItemConfig[] = [
   {
     href: '/activity-log',
     label: 'Activity Log',
+    group: 'governance',
     icon: History,
     requiredAnyPermissions: ['audit.logs.view'],
   },
   {
     href: '/settings',
     label: 'Settings',
+    group: 'governance',
     icon: Settings,
-    // Keep Settings visible for signed-in users so they can always access Account Security (password rotation)
     requiredAnyPermissions: [],
   },
 ];
@@ -250,7 +267,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [loadSession, refreshQueue]);
 
   // Coordinate genuine 401 session expiration cleanly across all modules via single-flight /api/auth/session verification.
-  // Note: 403 FORBIDDEN never triggers this path and never logs a signed-in user out.
   useEffect(() => {
     if (!authMeta.authenticated) return;
     let verificationInFlight: Promise<void> | null = null;
@@ -377,8 +393,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (checkingAuth) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#09090b]">
-        <div className="flex items-center gap-2.5 text-sm text-zinc-400">
+      <div className="flex min-h-screen items-center justify-center bg-[#09090b] px-4">
+        <div className="flex items-center gap-2.5 text-xs font-medium text-zinc-400">
           <Loader2 className="h-4 w-4 animate-spin text-violet-400" />
           <span>Loading ASIK Morning T2 Workspace...</span>
         </div>
@@ -424,9 +440,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <button
           type="button"
           onClick={() => setSyncModalOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-300 whitespace-nowrap hover:bg-amber-500/15"
+          className="inline-flex h-7 items-center gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 text-[11px] font-medium text-amber-300 whitespace-nowrap hover:bg-amber-500/15"
         >
-          <WifiOff className="h-3.5 w-3.5" />
+          <WifiOff className="h-3 w-3" />
           <span>Offline Draft</span>
         </button>
       );
@@ -434,8 +450,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
     if (syncStatus === 'saving') {
       return (
-        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-300 whitespace-nowrap">
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-violet-400" />
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-300 whitespace-nowrap">
+          <Loader2 className="h-3 w-3 animate-spin text-violet-400" />
           <span>Saving...</span>
         </span>
       );
@@ -446,9 +462,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <button
           type="button"
           onClick={() => setSyncModalOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-md border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-300 whitespace-nowrap hover:bg-rose-500/15"
+          className="inline-flex h-7 items-center gap-1.5 rounded-md border border-rose-500/30 bg-rose-500/10 px-2 text-[11px] font-medium text-rose-300 whitespace-nowrap hover:bg-rose-500/15"
         >
-          <AlertTriangle className="h-3.5 w-3.5" />
+          <AlertTriangle className="h-3 w-3" />
           <span>
             {syncStatus === 'sync_conflict' ? 'Sync Conflict' : 'Save Failed'}
             {pendingQueue.length > 0 ? ` (${pendingQueue.length})` : ''}
@@ -462,109 +478,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <button
           type="button"
           onClick={() => setSyncModalOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-md border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-xs font-medium text-violet-300 whitespace-nowrap hover:bg-violet-500/15"
+          className="inline-flex h-7 items-center gap-1.5 rounded-md border border-violet-500/30 bg-violet-500/10 px-2 text-[11px] font-medium text-violet-300 whitespace-nowrap hover:bg-violet-500/15"
         >
-          <CloudOff className="h-3.5 w-3.5" />
-          <span>Sync Pending ({pendingQueue.length})</span>
+          <CloudOff className="h-3 w-3" />
+          <span>Sync ({pendingQueue.length})</span>
         </button>
       );
     }
 
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400 whitespace-nowrap">
-        <Check className="h-3.5 w-3.5" />
+      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-400/90 whitespace-nowrap">
+        <Check className="h-3 w-3" />
         <span>Synced</span>
       </span>
     );
   };
 
-  return (
-    <div className="flex min-h-screen bg-[#09090b] text-zinc-100">
-      {/* Desktop Left Sidebar */}
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-white/[0.08] bg-[#07080a] lg:flex">
-        <div className="border-b border-white/[0.08] px-5 py-4">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-violet-600/20 text-xs font-bold text-violet-300 border border-violet-500/30">
-              A
-            </span>
-            <span className="font-display text-sm font-semibold tracking-tight text-zinc-100">
-              ASIK Operations
-            </span>
-          </div>
-          <div className="mt-1 text-[11px] text-zinc-500">
-            Morning T2 · Damascus Airport
-          </div>
-        </div>
-
-        <nav className="flex-1 space-y-0.5 p-2.5">
-          {visibleNavItems.map((item) => {
-            const Icon = item.icon;
-            const active =
-              item.href === '/'
-                ? pathname === '/'
-                : pathname.startsWith(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  'flex items-center gap-2.5 rounded-md px-3 py-2 text-[13px] font-medium transition-colors whitespace-nowrap',
-                  active
-                    ? 'bg-violet-500/15 text-violet-200 border border-violet-500/25'
-                    : 'border border-transparent text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
-                )}
-              >
-                <Icon
-                  className={cn(
-                    'h-4 w-4 shrink-0',
-                    active ? 'text-violet-400' : 'text-zinc-500'
-                  )}
-                />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="border-t border-white/[0.08] p-4 text-xs">
-          <div className="flex items-center justify-between gap-2">
-            <div className="font-medium text-zinc-200 truncate">{user.name}</div>
-            {user.roleSlug === 'super_admin' ? (
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-violet-400" />
-            ) : null}
-          </div>
-          <div className="mt-0.5 text-[11px] text-zinc-500 truncate">{user.email}</div>
-          <div className="mt-1.5 text-[11px] font-medium text-violet-300/90 truncate">
-            {user.roleName || (user.role === 'admin' ? 'Administrator' : 'Operator')}
-          </div>
-        </div>
-      </aside>
-
-      {/* Mobile Drawer */}
-      {mobileMenuOpen ? (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-black/70 backdrop-blur-xs"
-            onClick={() => setMobileMenuOpen(false)}
-          />
-          <aside className="relative z-10 flex w-64 flex-col border-r border-white/[0.08] bg-[#07080a] shadow-2xl">
-            <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-4">
-              <div>
-                <div className="font-display text-sm font-semibold text-zinc-100">
-                  ASIK Operations
-                </div>
-                <div className="text-[11px] text-zinc-500">Morning T2 Shift</div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                className="rounded-md p-1 text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100"
-              >
-                <X className="h-5 w-5" />
-              </button>
+  const renderNavSections = (mobile = false) => (
+    <div className="space-y-4">
+      {NAV_GROUPS.map((grp) => {
+        const items = visibleNavItems.filter((item) => item.group === grp.key);
+        if (items.length === 0) return null;
+        return (
+          <div key={grp.key}>
+            <div className="mb-1 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+              {grp.label}
             </div>
-            <nav className="flex-1 space-y-0.5 p-2.5">
-              {visibleNavItems.map((item) => {
+            <div className="space-y-0.5">
+              {items.map((item) => {
                 const Icon = item.icon;
                 const active =
                   item.href === '/'
@@ -574,29 +515,111 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     key={item.href}
                     href={item.href}
-                    onClick={() => setMobileMenuOpen(false)}
+                    onClick={mobile ? () => setMobileMenuOpen(false) : undefined}
                     className={cn(
-                      'flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium transition-colors',
+                      'flex items-center gap-2.5 rounded-md px-2.5 font-medium transition-colors whitespace-nowrap',
+                      mobile ? 'min-h-[42px] py-2 text-[13px]' : 'h-8 text-[13px]',
                       active
-                        ? 'bg-violet-500/15 text-violet-200 border border-violet-500/25'
+                        ? 'border border-violet-500/30 bg-violet-500/14 text-violet-200'
                         : 'border border-transparent text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
                     )}
                   >
                     <Icon
                       className={cn(
-                        'h-4 w-4 shrink-0',
+                        'h-3.5 w-3.5 shrink-0',
                         active ? 'text-violet-400' : 'text-zinc-500'
                       )}
                     />
-                    <span>{item.label}</span>
+                    <span className="truncate">{item.label}</span>
                   </Link>
                 );
               })}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  return (
+    <div className="flex min-h-screen bg-[#09090b] text-zinc-100">
+      {/* Desktop Left Sidebar (~218px compact precision target) */}
+      <aside className="hidden w-[218px] shrink-0 flex-col border-r border-white/[0.08] bg-[#07080a] lg:flex">
+        <div className="flex h-12 items-center gap-2.5 border-b border-white/[0.08] px-3.5">
+          <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-violet-500/35 bg-violet-600/20 font-display text-xs font-bold text-violet-300">
+            A
+          </span>
+          <div className="min-w-0">
+            <div className="font-display truncate text-[13px] font-semibold tracking-tight text-zinc-100">
+              ASIK OPS
+            </div>
+            <div className="truncate text-[10px] text-zinc-500">
+              Morning T2 · Terminal 2
+            </div>
+          </div>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto px-2.5 py-3.5">
+          {renderNavSections(false)}
+        </nav>
+
+        <div className="border-t border-white/[0.08] px-3.5 py-3 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <div className="truncate font-medium text-zinc-200">{user.name}</div>
+            {user.roleSlug === 'super_admin' ? (
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-violet-400" />
+            ) : null}
+          </div>
+          <div className="mt-0.5 truncate text-[11px] text-zinc-500">{user.email}</div>
+          <div className="mt-1 truncate text-[11px] font-medium text-violet-300/90">
+            {user.roleName || (user.role === 'admin' ? 'Administrator' : 'Operator')}
+          </div>
+        </div>
+      </aside>
+
+      {/* Mobile Drawer */}
+      {mobileMenuOpen ? (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div
+            className="fixed inset-0 bg-black/75 backdrop-blur-xs"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <aside className="relative z-10 flex w-[264px] max-w-[85vw] flex-col border-r border-white/[0.08] bg-[#07080a] shadow-2xl">
+            <div className="flex h-12 items-center justify-between border-b border-white/[0.08] px-3.5">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-violet-500/35 bg-violet-600/20 font-display text-xs font-bold text-violet-300">
+                  A
+                </span>
+                <div>
+                  <div className="font-display text-[13px] font-semibold text-zinc-100">
+                    ASIK OPS
+                  </div>
+                  <div className="text-[10px] text-zinc-500">Morning T2 Shift</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close navigation"
+                className="flex h-9 w-9 items-center justify-center rounded-md text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100"
+              >
+                <X className="h-4.5 w-4.5" />
+              </button>
+            </div>
+
+            <nav className="flex-1 overflow-y-auto px-2.5 py-3.5">
+              {renderNavSections(true)}
             </nav>
-            <div className="border-t border-white/[0.08] p-4 text-xs">
-              <div className="font-medium text-zinc-200 truncate">{user.name}</div>
-              <div className="mt-0.5 text-[11px] text-violet-300/90 truncate">
-                {user.roleName || (user.role === 'admin' ? 'Administrator' : 'Operator')}
+
+            <div className="space-y-2 border-t border-white/[0.08] px-3.5 py-3 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="truncate font-medium text-zinc-200">{user.name}</div>
+                  <div className="truncate text-[11px] text-violet-300/90">
+                    {user.roleName || (user.role === 'admin' ? 'Administrator' : 'Operator')}
+                  </div>
+                </div>
+                {renderSyncBadge()}
               </div>
             </div>
           </aside>
@@ -605,34 +628,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-white/[0.08] bg-[#09090b]/85 px-4 backdrop-blur-md sm:px-6">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 flex h-12 items-center justify-between gap-2 border-b border-white/[0.08] bg-[#09090b]/90 px-2.5 backdrop-blur-md sm:px-5">
+          <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation"
-              className="rounded-md p-1.5 text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100 lg:hidden"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-white/[0.08] bg-[#161920] text-zinc-300 hover:bg-white/[0.06] hover:text-zinc-100 lg:hidden"
             >
-              <Menu className="h-5 w-5" />
+              <Menu className="h-4 w-4" />
             </button>
-            <div className="hidden text-xs font-medium text-zinc-400 sm:block whitespace-nowrap">
+            <div className="hidden truncate text-[11px] font-medium text-zinc-400 md:block">
               Terminal 2 · Morning Shift (Asia/Damascus)
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
             <GlobalSearchDialog />
             <NotificationBell />
             <DateSelector
               value={operationalDate}
               onChange={setOperationalDate}
             />
-            <div className="hidden sm:block">{renderSyncBadge()}</div>
+            <div className="hidden sm:flex items-center px-0.5">{renderSyncBadge()}</div>
             <button
               type="button"
               onClick={handleLogout}
               title="Sign Out"
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-2.5 text-xs font-medium text-zinc-300 hover:bg-white/[0.06] hover:text-zinc-100 whitespace-nowrap shrink-0 transition-colors"
+              aria-label="Sign Out"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] text-xs font-medium text-zinc-300 transition-colors hover:bg-white/[0.06] hover:text-zinc-100 sm:w-auto sm:px-2.5 whitespace-nowrap"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Sign Out</span>
@@ -640,24 +664,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6 lg:p-7">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 p-3 sm:p-5 lg:p-6">
           {children}
         </main>
       </div>
 
       {user.mustResetPassword ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-xs sm:items-center sm:p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-md rounded-lg border border-amber-500/30 bg-[#111318] p-6 shadow-2xl">
+          <div className="w-full max-w-md rounded-t-2xl border border-amber-500/30 bg-[#111318] p-5 shadow-2xl sm:rounded-lg sm:p-6">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-400">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-400">
                 <KeyRound className="h-4 w-4" />
               </div>
               <div>
-                <h2 className="font-display text-base font-semibold text-zinc-100">
+                <h2 className="font-display text-sm font-semibold text-zinc-100 sm:text-base">
                   Password Reset Required
                 </h2>
                 <p className="text-xs text-zinc-400">
@@ -713,14 +737,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="rounded-md border border-white/[0.08] bg-[#161920] px-3 py-2 text-xs font-medium text-zinc-300 hover:bg-white/[0.06]"
+                  className="h-9 rounded-md border border-white/[0.08] bg-[#161920] px-3 text-xs font-medium text-zinc-300 hover:bg-white/[0.06]"
                 >
                   Sign Out
                 </button>
                 <button
                   type="submit"
                   disabled={resettingPw}
-                  className="rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
+                  className="h-9 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
                 >
                   {resettingPw ? 'Updating...' : 'Set New Password'}
                 </button>

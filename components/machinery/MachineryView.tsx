@@ -1162,14 +1162,14 @@ export function MachineryView() {
       />
 
       {/* Segmented Dark Navigation Tabs */}
-      <div className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#111318] p-1">
+      <div className="flex w-full items-center gap-1 overflow-x-auto rounded-lg border border-white/[0.08] bg-[#111318] p-1 sm:inline-flex sm:w-auto">
         {availableTabs.map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={() => setTab(item.id)}
             className={cn(
-              'rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap',
+              'rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap',
               activeTab === item.id
                 ? 'bg-violet-500/20 text-violet-200 border border-violet-500/30'
                 : 'text-zinc-400 hover:text-zinc-200 border border-transparent'
@@ -1206,10 +1206,21 @@ export function MachineryView() {
       ) : activeTab === 'daily' ? (
         <>
           {dailyQuery.data ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-              <StatCard label="Logged Today" value={dailyQuery.data.summary.totalLogged} />
-              <StatCard label="Working" value={dailyQuery.data.summary.workingCount} />
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
               <StatCard
+                variant="compact"
+                label="Logged Today"
+                value={dailyQuery.data.summary.totalLogged}
+              />
+              <StatCard
+                variant="compact"
+                tone="emerald"
+                label="Working"
+                value={dailyQuery.data.summary.workingCount}
+              />
+              <StatCard
+                variant="compact"
+                tone={dailyQuery.data.summary.incompleteCount > 0 ? 'amber' : 'default'}
                 label="Incomplete"
                 value={dailyQuery.data.summary.incompleteCount}
                 subtext={
@@ -1219,6 +1230,7 @@ export function MachineryView() {
                 }
               />
               <StatCard
+                variant="compact"
                 label="Non-Working"
                 value={
                   dailyQuery.data.summary.notWorkingCount +
@@ -1227,8 +1239,11 @@ export function MachineryView() {
                 }
               />
               <StatCard
+                variant="compact"
+                tone="violet"
                 label="Net Working Hours"
                 value={formatMinutesToHHMM(dailyQuery.data.summary.totalWorkingMinutes)}
+                className="col-span-2 sm:col-span-1"
               />
             </div>
           ) : null}
@@ -1238,12 +1253,12 @@ export function MachineryView() {
               value={search}
               onChange={setSearch}
               placeholder="Search machine, company, driver, or notes..."
-              className="min-w-[220px] flex-1"
+              className="w-full sm:min-w-[220px] sm:flex-1"
             />
             <select
               value={companyFilter}
               onChange={(e) => setCompanyFilter(e.target.value)}
-              className="h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-xs font-medium text-zinc-200"
+              className="h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-xs font-medium text-zinc-200 sm:w-auto"
             >
               <option value="all">All Owning Companies</option>
               {allCompanies.map((c) => (
@@ -1255,7 +1270,7 @@ export function MachineryView() {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-xs font-medium text-zinc-200"
+              className="h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-xs font-medium text-zinc-200 sm:w-auto"
             >
               <option value="all">All Statuses</option>
               <option value="working">Working</option>
@@ -1263,7 +1278,7 @@ export function MachineryView() {
               <option value="maintenance">Maintenance</option>
               <option value="standby">Standby</option>
             </select>
-            <div className="flex flex-wrap items-center gap-2 ml-auto">
+            <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
               {canCreateDaily && unloggedActiveMachines.length > 0 ? (
                 <button
                   type="button"
@@ -1454,9 +1469,9 @@ export function MachineryView() {
                           [sec.company]: !prev[sec.company],
                         }))
                       }
-                      className="flex w-full items-center justify-between gap-3 border-b border-white/[0.08] bg-[#161920] px-4 py-2.5 text-left transition-colors hover:bg-white/[0.04]"
+                      className="flex w-full flex-wrap items-center justify-between gap-2.5 border-b border-white/[0.08] bg-[#161920] px-3.5 py-2.5 text-left transition-colors hover:bg-white/[0.04]"
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0">
                         {isCollapsed ? (
                           <ChevronRight className="h-4 w-4 shrink-0 text-zinc-400" />
                         ) : (
@@ -1464,15 +1479,15 @@ export function MachineryView() {
                         )}
                         <span
                           dir="auto"
-                          className="font-display text-sm font-semibold text-zinc-100 truncate"
+                          className="font-arabic font-display text-sm font-semibold text-zinc-100 truncate"
                         >
                           {sec.company}
                         </span>
-                        <span className="text-xs text-zinc-400 tabular-nums">
+                        <span className="text-xs text-zinc-400 tabular-nums shrink-0">
                           {sec.rows.length} machine{sec.rows.length === 1 ? '' : 's'}
                         </span>
                       </div>
-                      <div className="flex items-center gap-3 shrink-0">
+                      <div className="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0">
                         {sec.incompleteCount > 0 ? (
                           <StatusBadge
                             status="incomplete"
@@ -1492,11 +1507,211 @@ export function MachineryView() {
                     </button>
 
                     {!isCollapsed ? (
-                      <div className="overflow-x-auto">
-                        <table className="w-full border-collapse text-left text-xs">
-                          <thead className="border-b border-white/[0.07] bg-[#12141a] text-[11px] font-medium text-zinc-400">
-                            <tr>
-                              <th className="w-10 px-3 py-2 text-center">No.</th>
+                      <>
+                        {/* Mobile Stacked Shift Cards */}
+                        <div className="divide-y divide-white/[0.06] lg:hidden">
+                          {sec.rows.map((rec, idx) => {
+                            const eff = getEffectiveRow(rec);
+                            const isDirty = Boolean(draftEdits[rec._id]);
+                            const calc = calculateMachineryWorkingMinutes({
+                              dailyStatus: eff.dailyStatus,
+                              entryTime: eff.entryTime,
+                              break1Time: eff.break1Time,
+                              break2Time: eff.break2Time,
+                              exitTime: eff.exitTime,
+                              allowOvernight: eff.allowOvernight,
+                            });
+                            const isWorking = eff.dailyStatus === 'working';
+                            const machineName =
+                              rec.machineryNameSnapshot || rec.machinery?.name || 'Unknown';
+
+                            return (
+                              <div
+                                key={rec._id}
+                                className={cn(
+                                  'p-3.5 space-y-2.5 transition-colors',
+                                  isDirty && 'bg-violet-500/[0.06]',
+                                  !calc.isValid && 'bg-rose-500/[0.06]'
+                                )}
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="min-w-0 space-y-0.5">
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="font-mono-tabular text-[11px] text-zinc-500">
+                                        #{idx + 1}
+                                      </span>
+                                      {canViewHistory ? (
+                                        <Link
+                                          href={`/machinery/${rec.machineryId}/history`}
+                                          dir="auto"
+                                          className="font-arabic text-sm font-medium text-zinc-100 hover:text-violet-300 truncate"
+                                        >
+                                          {machineName}
+                                        </Link>
+                                      ) : (
+                                        <span
+                                          dir="auto"
+                                          className="font-arabic text-sm font-medium text-zinc-100 truncate"
+                                        >
+                                          {machineName}
+                                        </span>
+                                      )}
+                                    </div>
+                                    {rec.driverNameSnapshot ? (
+                                      <div dir="auto" className="text-[11px] text-zinc-400 truncate">
+                                        Driver: {rec.driverNameSnapshot}
+                                      </div>
+                                    ) : null}
+                                  </div>
+
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <div className="text-right font-mono-tabular">
+                                      {!calc.isValid ? (
+                                        <span className="text-xs font-semibold text-rose-400">
+                                          Error
+                                        </span>
+                                      ) : calc.recordStatus === 'incomplete' ? (
+                                        <span className="text-xs text-amber-400">—</span>
+                                      ) : (
+                                        <span className="text-xs font-semibold text-zinc-100">
+                                          {formatMinutesToHHMM(calc.netWorkingMinutes)}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <StatusBadge status={calc.recordStatus} />
+                                  </div>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <select
+                                    disabled={!canUpdateDaily}
+                                    value={eff.dailyStatus}
+                                    onChange={(e) =>
+                                      updateRowDraft(rec, {
+                                        dailyStatus: e.target.value as MachineryDailyStatus,
+                                      })
+                                    }
+                                    className="h-8 rounded-md border border-white/[0.08] bg-[#0c0e12] px-2 text-xs text-zinc-200 focus:border-violet-500 focus:outline-none disabled:opacity-60"
+                                  >
+                                    <option value="working">Working</option>
+                                    <option value="maintenance">Maintenance</option>
+                                    <option value="standby">Standby</option>
+                                    <option value="not_working">Not Working</option>
+                                  </select>
+                                  {isWorking && canUpdateDaily ? (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        updateRowDraft(rec, {
+                                          allowOvernight: !eff.allowOvernight,
+                                        })
+                                      }
+                                      className={cn(
+                                        'inline-flex h-8 items-center gap-1 rounded-md border px-2 text-[11px] transition-colors',
+                                        eff.allowOvernight
+                                          ? 'border-violet-500/40 bg-violet-500/15 text-violet-300'
+                                          : 'border-white/[0.08] bg-[#0c0e12] text-zinc-400'
+                                      )}
+                                    >
+                                      <Moon className="h-3 w-3" />
+                                      {eff.allowOvernight ? 'Overnight' : '24h'}
+                                    </button>
+                                  ) : null}
+                                  {(canUpdateDaily || canDeleteDaily) ? (
+                                    <div className="ml-auto flex items-center gap-1">
+                                      {canUpdateDaily ? (
+                                        <button
+                                          type="button"
+                                          onClick={() => openEditDaily(rec)}
+                                          className="inline-flex h-8 items-center gap-1 rounded-md border border-white/[0.08] bg-[#161920] px-2 text-[11px] text-zinc-300 hover:bg-white/[0.06]"
+                                        >
+                                          <Edit3 className="h-3 w-3" />
+                                          Edit
+                                        </button>
+                                      ) : null}
+                                      {canDeleteDaily ? (
+                                        <button
+                                          type="button"
+                                          onClick={() => setDeleteDailyTarget(rec)}
+                                          aria-label="Delete row"
+                                          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/[0.08] bg-[#161920] text-zinc-400 hover:bg-rose-500/15 hover:text-rose-300"
+                                        >
+                                          <Trash2 className="h-3.5 w-3.5" />
+                                        </button>
+                                      ) : null}
+                                    </div>
+                                  ) : null}
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-2">
+                                  <div>
+                                    <span className="mb-0.5 block text-[10px] font-medium text-zinc-500">
+                                      Entry
+                                    </span>
+                                    <TimeField24
+                                      ariaLabel="Entry time"
+                                      value={eff.entryTime}
+                                      disabled={!canUpdateDaily || !isWorking}
+                                      onChange={(v) => updateRowDraft(rec, { entryTime: v })}
+                                    />
+                                  </div>
+                                  <div>
+                                    <span className="mb-0.5 block text-[10px] font-medium text-zinc-500">
+                                      Exit
+                                    </span>
+                                    <TimeField24
+                                      ariaLabel="Exit time"
+                                      value={eff.exitTime}
+                                      disabled={!canUpdateDaily || !isWorking}
+                                      onChange={(v) => updateRowDraft(rec, { exitTime: v })}
+                                    />
+                                  </div>
+                                  <div>
+                                    <span className="mb-0.5 block text-[10px] font-medium text-zinc-500">
+                                      Break 1
+                                    </span>
+                                    <TimeField24
+                                      ariaLabel="Break 1 time"
+                                      value={eff.break1Time}
+                                      disabled={!canUpdateDaily || !isWorking}
+                                      onChange={(v) => updateRowDraft(rec, { break1Time: v })}
+                                    />
+                                  </div>
+                                  <div>
+                                    <span className="mb-0.5 block text-[10px] font-medium text-zinc-500">
+                                      Break 2
+                                    </span>
+                                    <TimeField24
+                                      ariaLabel="Break 2 time"
+                                      value={eff.break2Time}
+                                      disabled={!canUpdateDaily || !isWorking}
+                                      onChange={(v) => updateRowDraft(rec, { break2Time: v })}
+                                    />
+                                  </div>
+                                </div>
+
+                                <input
+                                  type="text"
+                                  dir="auto"
+                                  disabled={!canUpdateDaily}
+                                  value={eff.notes}
+                                  onChange={(e) =>
+                                    updateRowDraft(rec, { notes: e.target.value })
+                                  }
+                                  placeholder="Notes..."
+                                  className="h-8 w-full rounded-md border border-white/[0.08] bg-[#0c0e12] px-2.5 text-xs text-zinc-200 placeholder:text-zinc-600 focus:border-violet-500/70 focus:outline-none disabled:opacity-60"
+                                />
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {/* Desktop Inline Spreadsheet */}
+                        <div className="hidden overflow-x-auto lg:block">
+                          <table className="w-full border-collapse text-left text-xs">
+                            <thead className="border-b border-white/[0.07] bg-[#12141a] text-[11px] font-medium text-zinc-400">
+                              <tr>
+                                <th className="w-10 px-3 py-2 text-center">No.</th>
                               <th className="min-w-[185px] px-3 py-2">Machinery</th>
                               <th className="w-28 px-2 py-2">Entry</th>
                               <th className="w-28 px-2 py-2">Break 1</th>
@@ -1695,7 +1910,8 @@ export function MachineryView() {
                             })}
                           </tbody>
                         </table>
-                      </div>
+                        </div>
+                      </>
                     ) : null}
                   </section>
                 );
@@ -1707,7 +1923,7 @@ export function MachineryView() {
         /* Weekly Timesheet Tab: Live 7-Day Matrix + Issued Snapshots */
         <div className="space-y-6">
           <FilterBar>
-            <div>
+            <div className="w-full sm:w-auto">
               <label className="block text-[11px] font-medium text-zinc-400">
                 Week Containing Date
               </label>
@@ -1715,10 +1931,10 @@ export function MachineryView() {
                 type="date"
                 value={tsAnchorDate}
                 onChange={(e) => setCustomAnchorDate(e.target.value)}
-                className="font-mono-tabular mt-1 h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-xs text-zinc-100"
+                className="font-mono-tabular mt-1 h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-xs text-zinc-100 sm:w-auto"
               />
             </div>
-            <div className="min-w-[180px]">
+            <div className="w-full sm:min-w-[180px] sm:w-auto">
               <label className="block text-[11px] font-medium text-zinc-400">
                 Filter Company
               </label>
@@ -1735,7 +1951,7 @@ export function MachineryView() {
                 ))}
               </select>
             </div>
-            <div className="min-w-[200px] flex-1">
+            <div className="w-full sm:min-w-[200px] sm:flex-1">
               <label className="block text-[11px] font-medium text-zinc-400">
                 Filter Machine
               </label>
@@ -1763,13 +1979,16 @@ export function MachineryView() {
             />
           ) : weeklyQuery.data ? (
             <>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 <StatCard
+                  variant="compact"
                   label="Operational Week"
                   value={`${weeklyQuery.data.weekStartDate} → ${weeklyQuery.data.weekEndDate}`}
-                  className="sm:col-span-2"
+                  className="col-span-2"
                 />
                 <StatCard
+                  variant="compact"
+                  tone="violet"
                   label="Weekly Grand Total"
                   value={formatMinutesToHHMM(weeklyQuery.data.summary.grandTotalMinutes)}
                   subtext={`${formatMinutesToDecimalHours(
@@ -1777,6 +1996,8 @@ export function MachineryView() {
                   )} decimal hrs`}
                 />
                 <StatCard
+                  variant="compact"
+                  tone={weeklyQuery.data.summary.totalIncompleteDays > 0 ? 'amber' : 'emerald'}
                   label="Incomplete Days"
                   value={weeklyQuery.data.summary.totalIncompleteDays}
                   subtext={
@@ -1793,11 +2014,105 @@ export function MachineryView() {
                   description="Clear the company or machine filter to view weekly working totals."
                 />
               ) : (
-                <div className="overflow-x-auto rounded-lg border border-white/[0.08] bg-[#111318]">
-                  <table className="w-full border-collapse text-left text-xs">
-                    <thead className="border-b border-white/[0.08] bg-[#161920] text-[11px] font-medium text-zinc-400">
-                      <tr>
-                        <th className="px-3 py-2.5">Machine / Company</th>
+                <>
+                  {/* Mobile Weekly Matrix Cards */}
+                  <div className="space-y-2.5 md:hidden">
+                    {weeklyQuery.data.rows.map((row) => (
+                      <div
+                        key={row.machineryId}
+                        className="rounded-lg border border-white/[0.08] bg-[#111318] p-3.5 space-y-2.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            {canViewHistory ? (
+                              <Link
+                                href={`/machinery/${row.machineryId}/history`}
+                                dir="auto"
+                                className="font-arabic text-sm font-medium text-zinc-100 hover:text-violet-300"
+                              >
+                                {row.name}
+                              </Link>
+                            ) : (
+                              <div dir="auto" className="font-arabic text-sm font-medium text-zinc-100">
+                                {row.name}
+                              </div>
+                            )}
+                            <div dir="auto" className="text-[11px] text-zinc-500 truncate">
+                              {row.owningCompany}
+                              {row.driverName ? ` · ${row.driverName}` : ''}
+                            </div>
+                          </div>
+                          <div className="text-right font-mono-tabular shrink-0">
+                            <div className="text-sm font-semibold text-zinc-100">
+                              {formatMinutesToHHMM(row.totalWorkingMinutes)}
+                            </div>
+                            {row.hasIncomplete ? (
+                              <div className="text-[10px] text-amber-400">
+                                {row.incompleteDaysCount} inc.
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-7 gap-1">
+                          {row.days.map((day, idx) => {
+                            const hdr = weeklyQuery.data!.dates[idx];
+                            return (
+                              <div
+                                key={day.date}
+                                className="rounded border border-white/[0.06] bg-[#0c0e12] px-1 py-1.5 text-center"
+                              >
+                                <div className="text-[9px] text-zinc-500">
+                                  {hdr ? hdr.dayLabel.slice(0, 2) : ''}
+                                </div>
+                                <div className="mt-0.5 font-mono-tabular text-[10px]">
+                                  {!day.hasRecord ? (
+                                    <span className="text-zinc-600">—</span>
+                                  ) : !day.isComplete ? (
+                                    <span className="text-amber-300">Inc</span>
+                                  ) : day.dailyStatus !== 'working' ? (
+                                    <span className="text-zinc-500">
+                                      {day.dailyStatus.slice(0, 3)}
+                                    </span>
+                                  ) : (
+                                    <span className="text-zinc-200 font-medium">
+                                      {formatMinutesToHHMM(day.netWorkingMinutes)}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {canGenerateTimesheets ? (
+                          <div className="flex justify-end pt-0.5">
+                            <button
+                              type="button"
+                              disabled={issuingTimesheetId !== null}
+                              onClick={() => void handleGenerateTimesheet(row.machineryId)}
+                              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#161920] px-3 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-50"
+                            >
+                              {issuingTimesheetId === row.machineryId ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin text-violet-400" />
+                              ) : (
+                                <FileSpreadsheet className="h-3.5 w-3.5 text-violet-400" />
+                              )}
+                              {issuingTimesheetId === row.machineryId
+                                ? 'Issuing...'
+                                : 'Issue Snapshot'}
+                            </button>
+                          </div>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="hidden overflow-x-auto rounded-lg border border-white/[0.08] bg-[#111318] md:block">
+                    <table className="w-full border-collapse text-left text-xs">
+                      <thead className="border-b border-white/[0.08] bg-[#161920] text-[11px] font-medium text-zinc-400">
+                        <tr>
+                          <th className="px-3 py-2.5">Machine / Company</th>
                         {weeklyQuery.data.dates.map((d) => (
                           <th key={d.date} className="px-2 py-2.5 text-center whitespace-nowrap">
                             <div>{d.dayLabel.slice(0, 3)}</div>
@@ -1891,8 +2206,9 @@ export function MachineryView() {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
-                </div>
+                    </table>
+                  </div>
+                </>
               )}
             </>
           ) : null}
@@ -1917,8 +2233,77 @@ export function MachineryView() {
                 />
               ) : (
                 <DataTable
+                  compact
                   rowKey={(t) => t._id}
                   data={timesheetsQuery.data}
+                  mobileRender={(t) => (
+                    <div className="space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-mono-tabular text-[11px] text-zinc-400">
+                            {t.timesheetCode}
+                          </div>
+                          <div dir="auto" className="font-arabic text-sm font-medium text-zinc-100 truncate">
+                            {t.machineryName}
+                          </div>
+                          <div className="text-[11px] text-zinc-500">
+                            {t.owningCompany || 'ASIK'}
+                            {t.operatorName ? ` · ${t.operatorName}` : ''}
+                          </div>
+                        </div>
+                        <StatusBadge status={t.status} />
+                      </div>
+                      <div className="flex items-center justify-between text-xs border-t border-white/[0.05] pt-2">
+                        <span className="font-mono-tabular text-zinc-400">
+                          {t.weekStartDate} → {t.weekEndDate}
+                        </span>
+                        <span className="font-mono-tabular font-semibold text-zinc-100">
+                          {formatMinutesToHHMM(t.totalWorkingMinutes)} (
+                          {formatMinutesToDecimalHours(t.totalWorkingMinutes)}h)
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewTs(t)}
+                          className="inline-flex h-8 items-center gap-1 rounded-md border border-white/[0.08] bg-[#161920] px-2.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.06]"
+                        >
+                          <Eye className="h-3 w-3" />
+                          Preview
+                        </button>
+                        {canExportTimesheet ? (
+                          <>
+                            <button
+                              type="button"
+                              disabled={downloadingTsKey !== null}
+                              onClick={() => void handleDownloadTimesheet(t, 'xlsx')}
+                              className="inline-flex h-8 items-center gap-1 rounded-md border border-white/[0.08] bg-[#161920] px-2.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-50"
+                            >
+                              {downloadingTsKey === `${t._id}:xlsx` ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <Download className="h-3 w-3" />
+                              )}
+                              XLSX
+                            </button>
+                            <button
+                              type="button"
+                              disabled={downloadingTsKey !== null}
+                              onClick={() => void handleDownloadTimesheet(t, 'pdf')}
+                              className="inline-flex h-8 items-center gap-1 rounded-md border border-white/[0.08] bg-[#161920] px-2.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.06] disabled:opacity-50"
+                            >
+                              {downloadingTsKey === `${t._id}:pdf` ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <Download className="h-3 w-3" />
+                              )}
+                              PDF
+                            </button>
+                          </>
+                        ) : null}
+                      </div>
+                    </div>
+                  )}
                   columns={[
                     {
                       key: 'code',
@@ -2045,12 +2430,12 @@ export function MachineryView() {
               value={registrySearch}
               onChange={setRegistrySearch}
               placeholder="Search by machinery name, type, ID, or driver..."
-              className="min-w-[240px] flex-1"
+              className="w-full sm:min-w-[240px] sm:flex-1"
             />
             <select
               value={registryCompanyFilter}
               onChange={(e) => setRegistryCompanyFilter(e.target.value)}
-              className="h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-xs font-medium text-zinc-200"
+              className="h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-xs font-medium text-zinc-200 sm:w-auto"
             >
               <option value="all">All Owner Companies</option>
               {allCompanies.map((c) => (
@@ -2066,7 +2451,7 @@ export function MachineryView() {
                   setRegistrySearch('');
                   setRegistryCompanyFilter('all');
                 }}
-                className="h-9 rounded-md border border-white/[0.08] bg-[#161920] px-3 text-xs font-medium text-zinc-300 hover:bg-white/[0.06]"
+                className="h-9 w-full rounded-md border border-white/[0.08] bg-[#161920] px-3 text-xs font-medium text-zinc-300 hover:bg-white/[0.06] sm:w-auto"
               >
                 Clear filters
               </button>
@@ -2092,10 +2477,72 @@ export function MachineryView() {
             />
           ) : (
             <DataTable
+              compact
               columns={registryColumns}
               data={filteredRegistryMachines}
               rowKey={(m) => m._id}
               onRowClick={canViewHistory ? openMachineHistory : undefined}
+              mobileRender={(m) => (
+                <div className="space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 text-[11px] text-zinc-400">
+                        <span className="font-mono-tabular">{m.machineryCode}</span>
+                        <span aria-hidden="true">·</span>
+                        <span dir="auto" className="truncate">
+                          {m.category || 'General'}
+                        </span>
+                      </div>
+                      <div dir="auto" className="font-arabic text-sm font-medium text-zinc-100">
+                        {m.name}
+                      </div>
+                      <div dir="auto" className="text-xs text-zinc-400 truncate">
+                        {m.owningCompany || 'ASIK'}
+                        {m.driverName || m.defaultOperatorName
+                          ? ` · ${m.driverName || m.defaultOperatorName}`
+                          : ''}
+                      </div>
+                    </div>
+                    <StatusBadge status={m.status} />
+                  </div>
+                  {(canViewHistory || canUpdateFleet || canDeleteFleet) ? (
+                    <div
+                      className="flex flex-wrap items-center justify-end gap-1.5 border-t border-white/[0.05] pt-2"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {canViewHistory ? (
+                        <Link
+                          href={`/machinery/${m._id}/history`}
+                          className="inline-flex h-8 items-center gap-1 rounded-md border border-white/[0.08] bg-[#161920] px-2.5 text-xs font-medium text-violet-300 hover:bg-violet-500/15"
+                        >
+                          <History className="h-3.5 w-3.5" />
+                          History
+                        </Link>
+                      ) : null}
+                      {canUpdateFleet ? (
+                        <button
+                          type="button"
+                          onClick={() => openEditMachine(m)}
+                          className="inline-flex h-8 items-center gap-1 rounded-md border border-white/[0.08] bg-[#161920] px-2.5 text-xs font-medium text-zinc-300 hover:bg-white/[0.06]"
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                          Edit
+                        </button>
+                      ) : null}
+                      {canDeleteFleet ? (
+                        <button
+                          type="button"
+                          onClick={() => setDeleteMachineTarget(m)}
+                          aria-label="Delete machine"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/[0.08] bg-[#161920] text-zinc-400 hover:bg-rose-500/15 hover:text-rose-300"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              )}
             />
           )}
         </div>
@@ -2103,7 +2550,7 @@ export function MachineryView() {
 
       {/* Sticky Save Bar when inline draft edits are pending */}
       {canUpdateDaily && activeTab === 'daily' && draftEditIds.length > 0 ? (
-        <div className="fixed bottom-4 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 items-center justify-between gap-4 rounded-lg border border-violet-500/40 bg-[#161920] px-4 py-3 shadow-2xl">
+        <div className="fixed inset-x-3 bottom-3 z-40 flex flex-col items-stretch justify-between gap-3 rounded-lg border border-violet-500/40 bg-[#161920] px-3.5 py-3 shadow-2xl sm:inset-x-auto sm:bottom-4 sm:left-1/2 sm:w-[calc(100%-2rem)] sm:max-w-2xl sm:-translate-x-1/2 sm:flex-row sm:items-center sm:px-4">
           <div className="flex items-center gap-2.5 text-xs">
             {hasInvalidDraft ? (
               <AlertTriangle className="h-4 w-4 shrink-0 text-rose-400" />
@@ -2121,14 +2568,14 @@ export function MachineryView() {
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center justify-end gap-2 shrink-0">
             <button
               type="button"
               onClick={() => {
                 setDraftEdits({});
                 void deleteOfflineDraft(`machinery-sheet:${operationalDate}`);
               }}
-              className="inline-flex h-8 items-center gap-1 rounded-md border border-white/[0.08] bg-[#111318] px-3 text-xs font-medium text-zinc-300 hover:bg-white/[0.06]"
+              className="inline-flex h-9 items-center gap-1 rounded-md border border-white/[0.08] bg-[#111318] px-3 text-xs font-medium text-zinc-300 hover:bg-white/[0.06] sm:h-8"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Discard
@@ -2137,7 +2584,7 @@ export function MachineryView() {
               type="button"
               disabled={hasInvalidDraft || batchSaveMutation.isPending}
               onClick={() => batchSaveMutation.mutate()}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-violet-600 px-3.5 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-3.5 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50 sm:h-8"
             >
               {batchSaveMutation.isPending ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -2232,7 +2679,7 @@ export function MachineryView() {
 
           {editingMachine ? (
             <>
-              <div className="grid grid-cols-2 gap-3 pt-1">
+              <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-medium text-zinc-300">
                     Machinery ID
@@ -2262,7 +2709,7 @@ export function MachineryView() {
                   </select>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-medium text-zinc-300">
                     Plate / Serial No.
@@ -2327,8 +2774,8 @@ export function MachineryView() {
         description="Net Working Time = (Exit - Entry) - (Break 2 - Break 1), verified in integer minutes."
       >
         <form onSubmit={handleSaveDailyModal} className="space-y-4">
-          <div className="grid grid-cols-3 gap-3">
-            <div className="col-span-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="sm:col-span-2">
               <label className="block text-xs font-medium text-zinc-300">
                 Machine *
               </label>
@@ -2369,7 +2816,7 @@ export function MachineryView() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-medium text-zinc-300">
                 Daily Operational Status *
@@ -2427,7 +2874,7 @@ export function MachineryView() {
             </div>
           ) : null}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-medium text-zinc-300">Driver</label>
               <input

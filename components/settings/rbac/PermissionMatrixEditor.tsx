@@ -188,20 +188,20 @@ export function PermissionMatrixEditor({
       ) : null}
 
       {/* Controls Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#0c0e12] p-3">
-        <div className="flex flex-1 flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-white/[0.08] bg-[#0c0e12] p-3">
+        <div className="flex w-full flex-1 flex-wrap items-center gap-2 sm:w-auto">
           <SearchInput
             value={search}
             onChange={setSearch}
             placeholder="Filter permissions by module, key, or action..."
-            className="w-full sm:w-72"
+            className="w-full sm:w-64 sm:flex-1 sm:max-w-xs"
           />
-          <div className="inline-flex rounded-md border border-white/[0.08] bg-[#161920] p-0.5">
+          <div className="inline-flex w-full rounded-md border border-white/[0.08] bg-[#161920] p-0.5 sm:w-auto">
             <button
               type="button"
               onClick={() => setViewMode('categories')}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors',
+                'inline-flex flex-1 sm:flex-initial items-center justify-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors',
                 viewMode === 'categories'
                   ? 'bg-violet-600 text-white'
                   : 'text-zinc-400 hover:text-zinc-200'
@@ -214,7 +214,7 @@ export function PermissionMatrixEditor({
               type="button"
               onClick={() => setViewMode('matrix')}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors',
+                'inline-flex flex-1 sm:flex-initial items-center justify-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors',
                 viewMode === 'matrix'
                   ? 'bg-violet-600 text-white'
                   : 'text-zinc-400 hover:text-zinc-200'
@@ -226,7 +226,7 @@ export function PermissionMatrixEditor({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono-tabular text-xs text-zinc-300">
             Enabled:{' '}
             <strong className="text-violet-300">{selectedSet.size}</strong> /{' '}
@@ -266,7 +266,7 @@ export function PermissionMatrixEditor({
                 key={cat.category}
                 className="overflow-hidden rounded-lg border border-white/[0.08] bg-[#0c0e12]"
               >
-                <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] bg-[#161920]/70 px-3.5 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] bg-[#161920]/70 px-3.5 py-2.5">
                   <button
                     type="button"
                     onClick={() => toggleCategoryExpand(cat.category)}
@@ -318,7 +318,7 @@ export function PermissionMatrixEditor({
                             checked ? 'bg-violet-500/[0.04]' : ''
                           )}
                         >
-                          <div className="flex items-start gap-2.5">
+                          <div className="flex min-w-0 items-start gap-2.5">
                             <input
                               type="checkbox"
                               checked={checked}
@@ -326,19 +326,19 @@ export function PermissionMatrixEditor({
                               onChange={() => togglePermission(perm.key)}
                               className="sr-only"
                             />
-                            <span className="mt-0.5 text-violet-400">
+                            <span className="mt-0.5 shrink-0 text-violet-400">
                               {checked ? (
                                 <CheckSquare className="h-4 w-4 text-violet-400" />
                               ) : (
                                 <Square className="h-4 w-4 text-zinc-600" />
                               )}
                             </span>
-                            <div>
-                              <div className="flex flex-wrap items-center gap-2">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                                 <span className="text-xs font-medium text-zinc-100">
                                   {perm.label}
                                 </span>
-                                <span className="font-mono-tabular text-[11px] text-zinc-500">
+                                <span className="font-mono-tabular break-all text-[11px] text-zinc-500">
                                   {perm.key}
                                 </span>
                               </div>
@@ -377,9 +377,11 @@ export function PermissionMatrixEditor({
         /* Matrix Grid View */
         <div className="max-h-[46vh] overflow-auto rounded-lg border border-white/[0.08] bg-[#0c0e12]">
           <table className="w-full border-collapse text-left text-xs">
-            <thead className="sticky top-0 z-10 border-b border-white/[0.08] bg-[#161920] text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+            <thead className="sticky top-0 z-20 border-b border-white/[0.08] bg-[#161920] text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
               <tr>
-                <th className="px-3.5 py-2.5">Module / Resource</th>
+                <th className="sticky left-0 z-30 bg-[#161920] px-3.5 py-2.5">
+                  Module / Resource
+                </th>
                 {MATRIX_COLUMNS.map((col) => (
                   <th key={col.key} className="px-2.5 py-2.5 text-center">
                     {col.label}
@@ -390,9 +392,13 @@ export function PermissionMatrixEditor({
             <tbody className="divide-y divide-white/[0.05]">
               {matrixRows.map((row) => (
                 <tr key={row.rowLabel} className="hover:bg-white/[0.02]">
-                  <td className="px-3.5 py-2.5">
-                    <div className="font-medium text-zinc-100">{row.rowLabel}</div>
-                    <div className="text-[11px] text-zinc-500">{row.category}</div>
+                  <td className="sticky left-0 z-10 bg-[#0c0e12] px-3.5 py-2.5 border-r border-white/[0.05]">
+                    <div className="font-medium text-zinc-100 whitespace-nowrap">
+                      {row.rowLabel}
+                    </div>
+                    <div className="text-[11px] text-zinc-500 whitespace-nowrap">
+                      {row.category}
+                    </div>
                   </td>
                   {MATRIX_COLUMNS.map((col) => {
                     const perm = row.cells[col.key];

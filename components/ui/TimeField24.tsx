@@ -68,9 +68,9 @@ export function TimeField24({
           }
         }}
         className={cn(
-          'group inline-flex items-center justify-between gap-1 rounded-md border border-white/[0.09] bg-[#0c0e12] px-2 font-mono-tabular tabular-nums transition-colors focus-within:border-violet-500/80 focus-within:ring-2 focus-within:ring-violet-500/20',
+          'group inline-flex w-full items-center justify-between gap-1 rounded-md border border-white/[0.09] bg-[#0c0e12] px-2 font-mono-tabular tabular-nums transition-colors focus-within:border-violet-500/80 focus-within:ring-2 focus-within:ring-violet-500/20',
           compact ? 'h-8 text-xs' : 'h-9 text-sm',
-          disabled && 'opacity-45 pointer-events-none'
+          disabled && 'pointer-events-none opacity-45'
         )}
       >
         <DateInput className="flex items-center text-zinc-100">
@@ -80,7 +80,7 @@ export function TimeField24({
               className={cn(
                 'rounded px-0.5 tabular-nums outline-none',
                 segment.type === 'literal'
-                  ? 'text-zinc-500 px-0'
+                  ? 'px-0 text-zinc-500'
                   : 'focus:bg-violet-600 focus:text-white',
                 segment.isPlaceholder && 'text-zinc-500'
               )}

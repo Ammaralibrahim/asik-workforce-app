@@ -504,9 +504,13 @@ export function WorkersView() {
 
   if (!canView) {
     return (
-      <div className="space-y-5">
+      <div className="space-y-4">
         <PageHeader
-          meta={<span>Central Employee Database · Immutable Worker IDs</span>}
+          meta={
+            <>
+              <span>Central Employee Database · Immutable Worker IDs</span>
+            </>
+          }
           title="Workers Registry"
           description="Manage Morning T2 personnel, Arabic name aliases, trade categories, and historical records."
         />
@@ -516,7 +520,7 @@ export function WorkersView() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
         meta={<span>Central Employee Database · Immutable Worker IDs</span>}
         title="Workers Registry"
@@ -599,7 +603,7 @@ export function WorkersView() {
             setPage(1);
           }}
           placeholder="Search Arabic name, English name, or Worker ID..."
-          className="min-w-[260px] flex-1"
+          className="w-full sm:min-w-[240px] sm:flex-1"
         />
         <select
           value={categoryFilter}
@@ -607,7 +611,7 @@ export function WorkersView() {
             setCategoryFilter(e.target.value);
             setPage(1);
           }}
-          className="h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-xs font-medium text-zinc-200 focus:border-violet-500/70 focus:outline-none"
+          className="h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-xs font-medium text-zinc-200 focus:border-violet-500/70 focus:outline-none sm:w-auto"
         >
           <option value="all">All Categories</option>
           {categories.map((c) => (
@@ -622,7 +626,7 @@ export function WorkersView() {
             setStatusFilter(e.target.value);
             setPage(1);
           }}
-          className="h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-xs font-medium text-zinc-200 focus:border-violet-500/70 focus:outline-none"
+          className="h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-3 text-xs font-medium text-zinc-200 focus:border-violet-500/70 focus:outline-none sm:w-auto"
         >
           <option value="all">All Statuses</option>
           <option value="active">Active</option>
@@ -700,7 +704,72 @@ export function WorkersView() {
               onRetry={() => workersQuery.refetch()}
             />
           ) : null}
-          <DataTable columns={columns} data={workers} rowKey={(w) => w._id} />
+          <DataTable
+            compact
+            columns={columns}
+            data={workers}
+            rowKey={(w) => w._id}
+            mobileRender={(w) => (
+              <div className="space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400">
+                    <span className="font-mono-tabular font-medium text-zinc-300">
+                      {w.workerCode}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{w.category}</span>
+                  </div>
+                  <StatusBadge status={w.status} />
+                </div>
+
+                <div dir="rtl" lang="ar" className="font-arabic text-right">
+                  <div className="text-sm font-semibold text-zinc-100">
+                    {w.arabicName}
+                  </div>
+                  {w.aliases && w.aliases.length > 0 ? (
+                    <div className="mt-0.5 text-[11px] text-zinc-400">
+                      الأسماء البديلة: {w.aliases.join(' · ')}
+                    </div>
+                  ) : null}
+                </div>
+
+                {w.englishName ? (
+                  <div className="text-xs text-zinc-400">{w.englishName}</div>
+                ) : null}
+
+                <div className="flex items-center justify-end gap-1.5 border-t border-white/[0.06] pt-2">
+                  <button
+                    type="button"
+                    onClick={() => openProfile(w)}
+                    className="inline-flex h-8 items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2.5 text-xs font-medium text-zinc-300 hover:bg-white/[0.06]"
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    Profile
+                  </button>
+                  {canUpdate ? (
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(w)}
+                      className="inline-flex h-8 items-center gap-1 rounded border border-white/[0.08] bg-[#161920] px-2.5 text-xs font-medium text-zinc-300 hover:bg-white/[0.06]"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                      Edit
+                    </button>
+                  ) : null}
+                  {canDelete ? (
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(w)}
+                      title="Delete Worker"
+                      className="flex h-8 w-8 items-center justify-center rounded border border-white/[0.08] bg-[#161920] text-zinc-400 hover:bg-rose-500/15 hover:text-rose-300"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            )}
+          />
           <Pagination
             page={page}
             totalPages={totalPages}
@@ -990,7 +1059,7 @@ export function WorkersView() {
             className="font-arabic w-full rounded-md border border-white/[0.09] bg-[#0c0e12] p-3 text-sm leading-relaxed text-zinc-100 placeholder:text-zinc-500 focus:border-violet-500/70 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
           />
 
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
             <span className="text-xs text-zinc-500">
               One worker name per line. Leading numbers and bullets are stripped automatically.
             </span>
@@ -998,7 +1067,7 @@ export function WorkersView() {
               type="button"
               disabled={pasteParsing || !pasteText.trim()}
               onClick={handleParsePastedWorkers}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-45 whitespace-nowrap"
+              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-45 sm:w-auto whitespace-nowrap"
             >
               {pasteParsing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
               {pasteParsing ? 'Checking...' : 'Process List'}
@@ -1007,9 +1076,57 @@ export function WorkersView() {
 
           {pasteRows.length > 0 ? (
             <>
-              <div className="max-h-72 overflow-y-auto rounded-md border border-white/[0.08] bg-[#0c0e12]">
+              {/* Mobile stacked cards for pasted worker list */}
+              <div className="max-h-72 space-y-2 overflow-y-auto sm:hidden">
+                {pasteRows.map((r, idx) => (
+                  <div
+                    key={`${r.lineNumber}-${idx}`}
+                    className={`space-y-2 rounded-md border p-2.5 ${
+                      r.status !== 'ready'
+                        ? 'border-amber-500/30 bg-amber-500/[0.04]'
+                        : 'border-white/[0.08] bg-[#0c0e12]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono-tabular text-[11px] text-zinc-500">
+                          #{idx + 1}
+                        </span>
+                        {r.status === 'ready' ? (
+                          <StatusBadge status="active" label="Ready" />
+                        ) : r.status === 'already_registered' ? (
+                          <StatusBadge
+                            status="warning"
+                            label={`Exists (${r.matchedWorkerCode})`}
+                          />
+                        ) : (
+                          <StatusBadge status="duplicate" label="Duplicate" />
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removePasteRow(idx)}
+                        title="Remove line"
+                        className="flex h-7 w-7 items-center justify-center rounded text-zinc-500 hover:bg-white/[0.06] hover:text-rose-300"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      dir="rtl"
+                      lang="ar"
+                      value={r.arabicName}
+                      onChange={(e) => updatePasteRowName(idx, e.target.value)}
+                      className="font-arabic h-8 w-full rounded border border-white/[0.08] bg-[#161920] px-2.5 text-right text-xs text-zinc-100 focus:border-violet-500/70 focus:outline-none"
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden max-h-72 overflow-y-auto rounded-md border border-white/[0.08] bg-[#0c0e12] sm:block">
                 <table className="w-full text-left text-xs">
-                  <thead className="sticky top-0 z-10 border-b border-white/[0.08] bg-[#161920] text-zinc-400">
+                  <thead className="sticky top-0 z-10 border-b border-white/[0.08] bg-[#151820] text-[11px] uppercase tracking-wider text-zinc-400">
                     <tr>
                       <th className="px-3 py-2">#</th>
                       <th className="px-3 py-2">Worker Name</th>

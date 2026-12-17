@@ -268,6 +268,53 @@ export function PasteWorkersToGroupDialog({
 
   const assignableCount = selectedIndices.length;
 
+  const renderAllocationBadge = (row: DistributionPastePreviewRow) => {
+    if (row.distributionStatus === 'ready') {
+      return (
+        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-400">
+          <CheckCircle2 className="h-3 w-3 shrink-0" />
+          Ready to Assign
+        </span>
+      );
+    }
+    if (row.distributionStatus === 'in_other_group') {
+      return (
+        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-300">
+          <ArrowRight className="h-3 w-3 shrink-0" />
+          Move from {row.currentResponsiblePerson}
+        </span>
+      );
+    }
+    if (row.distributionStatus === 'not_in_attendance') {
+      return (
+        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-300">
+          <Sparkles className="h-3 w-3 shrink-0" />
+          {autoMarkPresent ? 'Mark Present & Assign' : 'Needs Present status'}
+        </span>
+      );
+    }
+    if (row.distributionStatus === 'already_in_this_group') {
+      return (
+        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-400">
+          <Check className="h-3 w-3 shrink-0" />
+          Already in group
+        </span>
+      );
+    }
+    if (row.distributionStatus === 'duplicate_in_paste') {
+      return (
+        <span className="text-[11px] font-medium text-zinc-500">
+          Duplicate in list
+        </span>
+      );
+    }
+    return (
+      <span className="text-[11px] font-medium text-rose-300">
+        Worker Not Found
+      </span>
+    );
+  };
+
   return (
     <FormDialog
       open={open}
@@ -314,13 +361,13 @@ export function PasteWorkersToGroupDialog({
                 </span>
               </div>
               <textarea
-                rows={10}
+                rows={9}
                 dir="auto"
                 autoFocus
                 value={rawText}
                 onChange={(e) => setRawText(e.target.value)}
                 placeholder={`1. أحمد محمد علي\n2. خالد حسن\n3. W-0042\n4. محمود إبراهيم\n5. طارق العمر...`}
-                className="w-full rounded-md border border-white/[0.09] bg-[#0c0e12] p-3 font-mono text-xs leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:border-violet-500/70 focus:outline-none focus:ring-1 focus:ring-violet-500/30"
+                className="font-arabic w-full rounded-md border border-white/[0.09] bg-[#0c0e12] p-3 text-xs leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:border-violet-500/70 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
               />
               <p className="mt-1 text-[11px] text-zinc-500">
                 Numbering (1., 2-), bullet points, and WhatsApp format indicators are
@@ -415,10 +462,96 @@ export function PasteWorkersToGroupDialog({
               </div>
             </div>
 
+            {/* Mobile stacked preview cards */}
+            <div className="max-h-[360px] space-y-2 overflow-y-auto sm:hidden">
+              {previewRows.map((row, idx) => {
+                const isSelected = selectedIndices.includes(idx);
+                const isSelectable =
+                  row.matchedWorker &&
+                  row.distributionStatus !== 'already_in_this_group' &&
+                  row.distributionStatus !== 'duplicate_in_paste';
+
+                return (
+                  <div
+                    key={idx}
+                    className={cn(
+                      'space-y-2 rounded-md border p-3',
+                      isSelected
+                        ? 'border-violet-500/35 bg-violet-500/[0.05]'
+                        : 'border-white/[0.08] bg-[#0c0e12]'
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <label className="flex items-center gap-2 text-[11px] text-zinc-400">
+                        <input
+                          type="checkbox"
+                          disabled={!isSelectable}
+                          checked={isSelected}
+                          onChange={() => handleToggleSelectRow(idx)}
+                          className="h-3.5 w-3.5 rounded border-white/20 bg-[#0c0e12] accent-violet-600 disabled:opacity-30"
+                        />
+                        <span className="font-mono-tabular">#{row.lineNumber}</span>
+                        <span dir="auto" className="max-w-[170px] truncate text-zinc-300">
+                          {row.rawLine}
+                        </span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveRow(idx)}
+                        title="Remove line"
+                        className="flex h-7 w-7 items-center justify-center rounded text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    {row.matchedWorker ? (
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono-tabular text-[11px] text-violet-400">
+                            {row.matchedWorker.workerCode}
+                          </span>
+                          <span
+                            dir="rtl"
+                            lang="ar"
+                            className="font-arabic text-sm font-medium text-zinc-100"
+                          >
+                            {row.matchedWorker.arabicName}
+                          </span>
+                        </div>
+                        {row.candidates.length > 1 && row.matchConfidence !== 'high' ? (
+                          <select
+                            value={row.matchedWorker._id}
+                            onChange={(e) => handleSelectCandidate(idx, e.target.value)}
+                            className="h-8 w-full rounded border border-white/[0.1] bg-[#161920] px-2 text-xs text-zinc-200"
+                          >
+                            {row.candidates.map((c) => (
+                              <option key={c.workerId} value={c.workerId}>
+                                {c.workerCode} - {c.arabicName} ({Math.round(c.score * 100)}%)
+                              </option>
+                            ))}
+                          </select>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-1 text-xs text-rose-400">
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                        <span>No worker matched</span>
+                      </div>
+                    )}
+
+                    <div className="border-t border-white/[0.06] pt-1.5">
+                      {renderAllocationBadge(row)}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
             {/* Preview Rows Table */}
-            <div className="max-h-[380px] overflow-y-auto rounded-md border border-white/[0.08] bg-[#0c0e12]">
+            <div className="hidden max-h-[380px] overflow-y-auto rounded-md border border-white/[0.08] bg-[#0c0e12] sm:block">
               <table className="w-full text-left text-xs">
-                <thead className="sticky top-0 border-b border-white/[0.08] bg-[#161920] text-zinc-400">
+                <thead className="sticky top-0 border-b border-white/[0.08] bg-[#151820] text-[11px] uppercase tracking-wider text-zinc-400">
                   <tr>
                     <th className="w-10 px-3 py-2 text-center">
                       <span className="sr-only">Select</span>
@@ -517,40 +650,7 @@ export function PasteWorkersToGroupDialog({
                           )}
                         </td>
 
-                        {/* Allocation Status Badge */}
-                        <td className="px-3 py-2.5">
-                          {row.distributionStatus === 'ready' ? (
-                            <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-400 border border-emerald-500/20">
-                              <CheckCircle2 className="h-3 w-3" />
-                              Ready to Assign
-                            </span>
-                          ) : row.distributionStatus === 'in_other_group' ? (
-                            <span className="inline-flex items-center gap-1 rounded bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-300 border border-sky-500/20">
-                              <ArrowRight className="h-3 w-3" />
-                              Will move from {row.currentResponsiblePerson}
-                            </span>
-                          ) : row.distributionStatus === 'not_in_attendance' ? (
-                            <span className="inline-flex items-center gap-1 rounded bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-300 border border-amber-500/20">
-                              <Sparkles className="h-3 w-3" />
-                              {autoMarkPresent
-                                ? 'Will mark Present & Assign'
-                                : 'Not in attendance (needs Present)'}
-                            </span>
-                          ) : row.distributionStatus === 'already_in_this_group' ? (
-                            <span className="inline-flex items-center gap-1 rounded bg-zinc-800 px-2 py-0.5 text-[11px] font-medium text-zinc-400 border border-white/10">
-                              <Check className="h-3 w-3" />
-                              Already in this group
-                            </span>
-                          ) : row.distributionStatus === 'duplicate_in_paste' ? (
-                            <span className="inline-flex items-center gap-1 rounded bg-zinc-800 px-2 py-0.5 text-[11px] font-medium text-zinc-400 border border-white/10">
-                              Duplicate in list
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 rounded bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-rose-300 border border-rose-500/20">
-                              Worker Not Found
-                            </span>
-                          )}
-                        </td>
+                        <td className="px-3 py-2.5">{renderAllocationBadge(row)}</td>
 
                         {/* Remove Line */}
                         <td className="px-2 py-2.5 text-right">
@@ -582,11 +682,11 @@ export function PasteWorkersToGroupDialog({
                 </span>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
                 <button
                   type="button"
                   onClick={() => setStep('input')}
-                  className="rounded-md border border-white/[0.08] bg-[#161920] px-3.5 py-2 text-xs font-medium text-zinc-300 hover:bg-white/[0.06]"
+                  className="h-9 rounded-md border border-white/[0.08] bg-[#161920] px-3.5 text-xs font-medium text-zinc-300 hover:bg-white/[0.06]"
                 >
                   Back
                 </button>
@@ -594,7 +694,7 @@ export function PasteWorkersToGroupDialog({
                   type="button"
                   disabled={committing || assignableCount === 0}
                   onClick={handleCommit}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-4 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-50"
                 >
                   {committing ? (
                     <>
@@ -603,9 +703,9 @@ export function PasteWorkersToGroupDialog({
                     </>
                   ) : (
                     <>
-                      <ClipboardPaste className="h-3.5 w-3.5" />
-                      <span>
-                        Assign {assignableCount} Worker(s) to{' '}
+                      <ClipboardPaste className="h-3.5 w-3.5 shrink-0" />
+                      <span className="max-w-[200px] truncate sm:max-w-none">
+                        Assign {assignableCount} to{' '}
                         {selectedGroup?.responsiblePerson || 'Group'}
                       </span>
                     </>

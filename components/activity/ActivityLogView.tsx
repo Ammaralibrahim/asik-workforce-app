@@ -237,7 +237,7 @@ export function ActivityLogView() {
         description="Chronological operational and security audit trail tracking worker edits, attendance, machinery, roles, user access overrides, and authentication events."
         actions={
           canExport ? (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 disabled={exportingType !== null}
@@ -320,7 +320,7 @@ export function ActivityLogView() {
             setPage(1);
           }}
           placeholder="Search operator, role, action, reason, or entity ID..."
-          className="min-w-[220px] flex-1"
+          className="w-full sm:min-w-[220px] sm:flex-1"
         />
         <select
           value={userIdFilter}
@@ -329,7 +329,7 @@ export function ActivityLogView() {
             setPage(1);
           }}
           aria-label="Filter by actor"
-          className="h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs font-medium text-zinc-200 focus:border-violet-500/70 focus:outline-none"
+          className="h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs font-medium text-zinc-200 focus:border-violet-500/70 focus:outline-none sm:w-auto"
         >
           <option value="all">All Actors</option>
           {facets.actors.map((a) => (
@@ -345,7 +345,7 @@ export function ActivityLogView() {
             setPage(1);
           }}
           aria-label="Filter by module"
-          className="h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs font-medium text-zinc-200 focus:border-violet-500/70 focus:outline-none"
+          className="h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs font-medium text-zinc-200 focus:border-violet-500/70 focus:outline-none sm:w-auto"
         >
           <option value="all">All Modules</option>
           {facets.modules.map((m) => (
@@ -361,7 +361,7 @@ export function ActivityLogView() {
             setPage(1);
           }}
           aria-label="Filter by role"
-          className="h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs font-medium text-zinc-200 focus:border-violet-500/70 focus:outline-none"
+          className="h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs font-medium text-zinc-200 focus:border-violet-500/70 focus:outline-none sm:w-auto"
         >
           <option value="all">All Roles</option>
           {facets.roles.map((r) => (
@@ -377,7 +377,7 @@ export function ActivityLogView() {
             setPage(1);
           }}
           aria-label="Filter by entity type"
-          className="h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs font-medium text-zinc-200 focus:border-violet-500/70 focus:outline-none"
+          className="h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs font-medium text-zinc-200 focus:border-violet-500/70 focus:outline-none sm:w-auto"
         >
           <option value="all">All Entities</option>
           <option value="User">User &amp; Access</option>
@@ -401,7 +401,7 @@ export function ActivityLogView() {
           }}
           aria-label="Start date"
           title="From date"
-          className="font-mono-tabular h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs text-zinc-200 focus:border-violet-500/70 focus:outline-none"
+          className="font-mono-tabular h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs text-zinc-200 focus:border-violet-500/70 focus:outline-none sm:w-auto"
         />
         <input
           type="date"
@@ -412,12 +412,12 @@ export function ActivityLogView() {
           }}
           aria-label="End date"
           title="To date"
-          className="font-mono-tabular h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs text-zinc-200 focus:border-violet-500/70 focus:outline-none"
+          className="font-mono-tabular h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs text-zinc-200 focus:border-violet-500/70 focus:outline-none sm:w-auto"
         />
         <button
           type="button"
           onClick={resetFilters}
-          className="inline-flex h-9 items-center gap-1 rounded-md border border-white/[0.09] bg-[#161920] px-2.5 text-xs text-zinc-300 hover:bg-white/[0.06]"
+          className="inline-flex h-9 w-full items-center justify-center gap-1 rounded-md border border-white/[0.09] bg-[#161920] px-2.5 text-xs text-zinc-300 hover:bg-white/[0.06] sm:w-auto"
         >
           <RotateCcw className="h-3 w-3" />
           Reset
@@ -491,7 +491,50 @@ export function ActivityLogView() {
               onRetry={() => logsQuery.refetch()}
             />
           ) : null}
-          <DataTable columns={columns} data={logs} rowKey={(l) => l._id} />
+          <DataTable
+            compact
+            columns={columns}
+            data={logs}
+            rowKey={(l) => l._id}
+            mobileRender={(l) => (
+              <div className="space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-mono-tabular text-xs font-semibold text-violet-300 truncate">
+                      {l.actionType}
+                    </div>
+                    <div className="text-xs text-zinc-200">
+                      <span className="font-medium">{l.userName}</span>
+                      {l.roleName ? (
+                        <span className="text-zinc-500"> · {l.roleName}</span>
+                      ) : null}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setInspectLog(l)}
+                    className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-white/[0.09] bg-[#161920] px-2.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.06]"
+                  >
+                    <Eye className="h-3 w-3" />
+                    Inspect
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.05] pt-2 text-[11px] text-zinc-400">
+                  <span>
+                    {l.module || 'system'} · {l.entityType} ({String(l.entityId || '').slice(-8)})
+                  </span>
+                  <span className="font-mono-tabular text-zinc-500">
+                    {formatDamascusTimestamp(l.timestamp)}
+                  </span>
+                </div>
+                {l.reason || l.operationalDate ? (
+                  <div dir="auto" className="text-xs text-zinc-400 truncate">
+                    {l.reason || l.operationalDate}
+                  </div>
+                ) : null}
+              </div>
+            )}
+          />
           <Pagination
             page={page}
             totalPages={totalPages}
@@ -509,7 +552,7 @@ export function ActivityLogView() {
       >
         {inspectLog ? (
           <div className="space-y-3 text-xs">
-            <div className="grid grid-cols-2 gap-2 rounded-md border border-white/[0.08] bg-[#0c0e12] p-3">
+            <div className="grid grid-cols-1 gap-2 rounded-md border border-white/[0.08] bg-[#0c0e12] p-3 sm:grid-cols-2">
               <div>
                 <span className="text-zinc-500">Action: </span>
                 <span className="font-mono-tabular font-semibold text-violet-300">
@@ -545,7 +588,7 @@ export function ActivityLogView() {
             </div>
 
             {inspectLog.reason ? (
-              <div className="rounded-md border border-white/[0.08] bg-[#0c0e12] p-3">
+              <div dir="auto" className="rounded-md border border-white/[0.08] bg-[#0c0e12] p-3">
                 <span className="text-zinc-500">Audit Reason: </span>
                 <span className="text-zinc-100">{inspectLog.reason}</span>
               </div>

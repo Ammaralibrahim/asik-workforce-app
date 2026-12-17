@@ -250,7 +250,7 @@ export function RolesManagementTab() {
           <button
             type="button"
             onClick={() => openCreateModal()}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-3.5 text-xs font-medium text-white hover:bg-violet-500"
+            className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md bg-violet-600 px-3.5 text-xs font-medium text-white hover:bg-violet-500 sm:w-auto whitespace-nowrap"
           >
             <Plus className="h-3.5 w-3.5" />
             Create Custom Role
@@ -258,7 +258,113 @@ export function RolesManagementTab() {
         ) : null}
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-white/[0.08] bg-[#111318]">
+      {/* Mobile Role Cards */}
+      <div className="space-y-2.5 md:hidden">
+        {roles.map((role) => {
+          const canDeleteThis =
+            canDelete &&
+            !role.isProtected &&
+            !role.isSystemRole &&
+            (role.assignedUsersCount ?? 0) === 0;
+          return (
+            <div
+              key={role._id}
+              className="rounded-lg border border-white/[0.08] bg-[#111318] p-3.5 space-y-2.5"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    {role.isProtected ? (
+                      <Lock className="h-3.5 w-3.5 shrink-0 text-violet-400" />
+                    ) : (
+                      <Shield className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                    )}
+                    <span className="text-sm font-medium text-zinc-100">{role.name}</span>
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-zinc-500">
+                    {role.isProtected
+                      ? 'Protected System Role'
+                      : role.isSystemRole
+                      ? 'Built-in Role'
+                      : 'Custom Role'}
+                  </div>
+                </div>
+                <StatusBadge status={role.isActive ? 'active' : 'inactive'} />
+              </div>
+
+              {role.description ? (
+                <p className="text-xs text-zinc-400 leading-relaxed">{role.description}</p>
+              ) : null}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.05] pt-2 text-xs">
+                <div className="flex items-center gap-3 font-mono-tabular text-zinc-300">
+                  <span className="inline-flex items-center gap-1">
+                    <Users className="h-3.5 w-3.5 text-zinc-500" />
+                    {role.assignedUsersCount ?? 0} users
+                  </span>
+                  <span>
+                    {role.enabledPermissionsCount ?? role.permissions.length} /{' '}
+                    {ALL_PERMISSION_KEYS.length} perms
+                  </span>
+                </div>
+                {role.updatedAt ? (
+                  <span className="font-mono-tabular text-[11px] text-zinc-500">
+                    {formatDateTimeDamascus(role.updatedAt)}
+                  </span>
+                ) : null}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-white/[0.05] pt-2">
+                <button
+                  type="button"
+                  onClick={() => setMatrixRole(role)}
+                  className="inline-flex h-8 items-center gap-1 rounded-md border border-violet-500/30 bg-violet-500/10 px-2.5 text-xs font-medium text-violet-200 hover:bg-violet-500/20"
+                >
+                  <SlidersHorizontal className="h-3 w-3" />
+                  {canUpdate && !role.isProtected ? 'Permissions' : 'Inspect'}
+                </button>
+                {canUpdate ? (
+                  <button
+                    type="button"
+                    onClick={() => openEditMeta(role)}
+                    className="inline-flex h-8 items-center gap-1 rounded-md border border-white/[0.08] bg-[#161920] px-2.5 text-xs text-zinc-300 hover:bg-white/[0.06]"
+                  >
+                    <Edit3 className="h-3 w-3" />
+                    Edit
+                  </button>
+                ) : null}
+                {canCreate ? (
+                  <button
+                    type="button"
+                    onClick={() => openCreateModal(role)}
+                    className="inline-flex h-8 items-center gap-1 rounded-md border border-white/[0.08] bg-[#161920] px-2.5 text-xs text-zinc-300 hover:bg-white/[0.06]"
+                  >
+                    <Copy className="h-3 w-3" />
+                    Duplicate
+                  </button>
+                ) : null}
+                {canDelete && !role.isSystemRole && !role.isProtected ? (
+                  <button
+                    type="button"
+                    disabled={!canDeleteThis}
+                    onClick={() => setDeletingRole(role)}
+                    title={
+                      canDeleteThis
+                        ? 'Delete unused custom role'
+                        : 'Reassign assigned users before deleting'
+                    }
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-rose-500/25 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="hidden overflow-x-auto rounded-lg border border-white/[0.08] bg-[#111318] md:block">
         <table className="w-full border-collapse text-left text-xs">
           <thead className="border-b border-white/[0.08] bg-[#161920] text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
             <tr>

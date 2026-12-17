@@ -523,8 +523,8 @@ export function UsersManagementTab() {
         />
       ) : null}
       {/* Filter & Actions Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#111318] p-3.5">
-        <div className="flex flex-1 flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-white/[0.08] bg-[#111318] p-3.5">
+        <div className="flex w-full flex-1 flex-wrap items-center gap-2 sm:w-auto">
           <SearchInput
             value={search}
             onChange={(val) => {
@@ -532,7 +532,7 @@ export function UsersManagementTab() {
               setPage(1);
             }}
             placeholder="Search name, email, or role..."
-            className="w-full sm:w-64"
+            className="w-full sm:min-w-[200px] sm:flex-1 sm:max-w-xs"
           />
 
           <select
@@ -542,7 +542,7 @@ export function UsersManagementTab() {
               setPage(1);
             }}
             aria-label="Filter by role"
-            className="h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs text-zinc-200 focus:border-violet-500/70 focus:outline-none"
+            className="h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs text-zinc-200 focus:border-violet-500/70 focus:outline-none sm:w-auto"
           >
             <option value="all">All Roles</option>
             {roles.map((r) => (
@@ -559,7 +559,7 @@ export function UsersManagementTab() {
               setPage(1);
             }}
             aria-label="Filter by account status"
-            className="h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs text-zinc-200 focus:border-violet-500/70 focus:outline-none"
+            className="h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs text-zinc-200 focus:border-violet-500/70 focus:outline-none sm:w-auto"
           >
             <option value="all">All Statuses</option>
             <option value="active">Active</option>
@@ -567,12 +567,12 @@ export function UsersManagementTab() {
             <option value="suspended">Suspended</option>
           </select>
 
-          <div className="flex items-center gap-1">
+          <div className="flex w-full items-center gap-1 sm:w-auto">
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
               aria-label="Sort users"
-              className="h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs text-zinc-200 focus:border-violet-500/70 focus:outline-none"
+              className="h-9 flex-1 rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs text-zinc-200 focus:border-violet-500/70 focus:outline-none sm:flex-initial"
             >
               <option value="createdAt">Sort: Created Date</option>
               <option value="name">Sort: Full Name</option>
@@ -585,7 +585,7 @@ export function UsersManagementTab() {
               type="button"
               onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
               title={`Toggle sort direction (${sortDir})`}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-white/[0.09] bg-[#0c0e12] text-zinc-300 hover:bg-white/[0.06]"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-white/[0.09] bg-[#0c0e12] text-zinc-300 hover:bg-white/[0.06]"
             >
               <ArrowUpDown className="h-3.5 w-3.5" />
             </button>
@@ -596,7 +596,7 @@ export function UsersManagementTab() {
           <button
             type="button"
             onClick={openCreateModal}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-violet-600 px-3.5 text-xs font-medium text-white hover:bg-violet-500"
+            className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md bg-violet-600 px-3.5 text-xs font-medium text-white hover:bg-violet-500 sm:w-auto whitespace-nowrap"
           >
             <Plus className="h-3.5 w-3.5" />
             Create User
@@ -604,8 +604,177 @@ export function UsersManagementTab() {
         ) : null}
       </div>
 
+      {/* Mobile User Cards */}
+      <div className="space-y-2.5 md:hidden">
+        {users.length === 0 ? (
+          <div className="rounded-lg border border-white/[0.08] bg-[#111318] px-4 py-10 text-center text-xs text-zinc-500">
+            No user accounts match the active filters.
+          </div>
+        ) : (
+          users.map((u) => {
+            const isSelf = u._id === currentUser?.userId;
+            const isTargetSuperAdmin = u.roleSlug === 'super_admin';
+            const canTouchTarget = !isTargetSuperAdmin || isSuperAdmin;
+            const overrideTotal =
+              u.overrideCounts.allowCount + u.overrideCounts.denyCount;
+
+            return (
+              <div
+                key={u._id}
+                className="rounded-lg border border-white/[0.08] bg-[#111318] p-3.5 space-y-2.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-sm font-medium text-zinc-100">{u.name}</span>
+                      {isSelf ? (
+                        <span className="text-[11px] font-medium text-violet-300">
+                          (You)
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="font-mono-tabular text-[11px] text-zinc-400 truncate">
+                      {u.email}
+                    </div>
+                    {u.mustResetPassword ? (
+                      <div className="mt-0.5 text-[11px] font-medium text-amber-400">
+                        Password reset pending
+                      </div>
+                    ) : null}
+                  </div>
+                  <StatusBadge status={u.status} />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.05] pt-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 font-medium text-zinc-200">
+                      {isTargetSuperAdmin ? (
+                        <Lock className="h-3 w-3 text-violet-400" />
+                      ) : null}
+                      {u.roleName}
+                    </span>
+                    {!u.roleIsActive ? (
+                      <span className="text-[11px] text-amber-400">(Role inactive)</span>
+                    ) : null}
+                    {overrideTotal > 0 ? (
+                      <span className="font-mono-tabular text-[11px] text-zinc-400">
+                        {u.overrideCounts.allowCount > 0
+                          ? `+${u.overrideCounts.allowCount} allow `
+                          : ''}
+                        {u.overrideCounts.denyCount > 0
+                          ? `-${u.overrideCounts.denyCount} deny`
+                          : ''}
+                      </span>
+                    ) : null}
+                  </div>
+                  <span className="font-mono-tabular text-[11px] text-zinc-500">
+                    Login: {u.lastLoginAt ? formatDateTimeDamascus(u.lastLoginAt) : 'Never'}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-white/[0.05] pt-2">
+                  <button
+                    type="button"
+                    onClick={() => openInspector(u, 'effective')}
+                    className="inline-flex h-8 items-center gap-1 rounded-md border border-white/[0.08] bg-[#161920] px-2.5 text-xs text-zinc-200 hover:bg-white/[0.06]"
+                  >
+                    <Eye className="h-3 w-3" />
+                    Effective
+                  </button>
+                  {canOverride && canTouchTarget && !isTargetSuperAdmin && !isSelf ? (
+                    <button
+                      type="button"
+                      onClick={() => openInspector(u, 'overrides')}
+                      className="inline-flex h-8 items-center gap-1 rounded-md border border-violet-500/30 bg-violet-500/10 px-2.5 text-xs text-violet-200 hover:bg-violet-500/20"
+                    >
+                      <SlidersHorizontal className="h-3 w-3" />
+                      Overrides
+                    </button>
+                  ) : null}
+                  {canUpdate && canTouchTarget ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingUser(u);
+                        setEditName(u.name);
+                        setEditEmail(u.email);
+                        setEditReason('');
+                      }}
+                      title="Edit profile"
+                      aria-label="Edit profile"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/[0.08] bg-[#161920] text-zinc-300 hover:bg-white/[0.06]"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                    </button>
+                  ) : null}
+                  {canChangeRole && canTouchTarget && !isSelf ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRoleModalUser(u);
+                        setNextRoleId(u.roleId);
+                        setRoleReason('');
+                      }}
+                      title="Change user role"
+                      aria-label="Change user role"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/[0.08] bg-[#161920] text-zinc-300 hover:bg-white/[0.06]"
+                    >
+                      <UserCog className="h-3.5 w-3.5" />
+                    </button>
+                  ) : null}
+                  {canUpdate && canTouchTarget && !isSelf ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setResetTarget(u);
+                        setResetReason('');
+                        setIssuedTempPassword(null);
+                      }}
+                      title="Reset access credentials"
+                      aria-label="Reset access credentials"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/[0.08] bg-[#161920] text-amber-300 hover:bg-white/[0.06]"
+                    >
+                      <KeyRound className="h-3.5 w-3.5" />
+                    </button>
+                  ) : null}
+                  {canChangeStatus && canTouchTarget && !isSelf ? (
+                    u.status === 'active' ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStatusReason('');
+                          setStatusTarget({ user: u, nextStatus: 'inactive' });
+                        }}
+                        title="Deactivate account"
+                        aria-label="Deactivate account"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-rose-500/25 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"
+                      >
+                        <UserX className="h-3.5 w-3.5" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStatusReason('');
+                          setStatusTarget({ user: u, nextStatus: 'active' });
+                        }}
+                        title="Reactivate account"
+                        aria-label="Reactivate account"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-emerald-500/25 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
+                      >
+                        <UserCheck className="h-3.5 w-3.5" />
+                      </button>
+                    )
+                  ) : null}
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
       {/* Users Table */}
-      <div className="overflow-x-auto rounded-lg border border-white/[0.08] bg-[#111318]">
+      <div className="hidden overflow-x-auto rounded-lg border border-white/[0.08] bg-[#111318] md:block">
         <table className="w-full border-collapse text-left text-xs">
           <thead className="border-b border-white/[0.08] bg-[#161920] text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
             <tr>
@@ -802,7 +971,7 @@ export function UsersManagementTab() {
 
       {/* Pagination */}
       {pagination.totalPages > 1 ? (
-        <div className="flex items-center justify-between text-xs text-zinc-400">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
           <span>
             Showing page {pagination.page} of {pagination.totalPages} ({pagination.total}{' '}
             users)
@@ -1166,7 +1335,7 @@ export function UsersManagementTab() {
         {statusTarget ? (
           <div className="space-y-4">
             {statusTarget.nextStatus !== 'active' ? (
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <button
                   type="button"
                   onClick={() =>
@@ -1283,12 +1452,12 @@ export function UsersManagementTab() {
                 </div>
               </div>
 
-              <div className="inline-flex rounded-md border border-white/[0.08] bg-[#161920] p-0.5">
+              <div className="flex w-full items-center overflow-x-auto rounded-md border border-white/[0.08] bg-[#161920] p-0.5 sm:inline-flex sm:w-auto">
                 <button
                   type="button"
                   onClick={() => setInspectTab('effective')}
                   className={cn(
-                    'inline-flex items-center gap-1.5 rounded px-3 py-1 text-xs font-medium',
+                    'inline-flex flex-1 sm:flex-initial items-center justify-center gap-1.5 rounded px-3 py-1 text-xs font-medium whitespace-nowrap',
                     inspectTab === 'effective'
                       ? 'bg-violet-600 text-white'
                       : 'text-zinc-400 hover:text-zinc-200'
@@ -1301,7 +1470,7 @@ export function UsersManagementTab() {
                   type="button"
                   onClick={() => setInspectTab('overrides')}
                   className={cn(
-                    'inline-flex items-center gap-1.5 rounded px-3 py-1 text-xs font-medium',
+                    'inline-flex flex-1 sm:flex-initial items-center justify-center gap-1.5 rounded px-3 py-1 text-xs font-medium whitespace-nowrap',
                     inspectTab === 'overrides'
                       ? 'bg-violet-600 text-white'
                       : 'text-zinc-400 hover:text-zinc-200'
@@ -1319,7 +1488,7 @@ export function UsersManagementTab() {
                 value={permSearch}
                 onChange={setPermSearch}
                 placeholder="Search permissions..."
-                className="flex-1 min-w-[200px]"
+                className="w-full sm:flex-1 sm:min-w-[200px]"
               />
               {inspectTab === 'effective' ? (
                 <select
@@ -1329,7 +1498,7 @@ export function UsersManagementTab() {
                       e.target.value as 'all' | 'granted' | 'denied' | 'overridden'
                     )
                   }
-                  className="h-9 rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs text-zinc-200 focus:border-violet-500/70 focus:outline-none"
+                  className="h-9 w-full rounded-md border border-white/[0.09] bg-[#0c0e12] px-2.5 text-xs text-zinc-200 focus:border-violet-500/70 focus:outline-none sm:w-auto"
                 >
                   <option value="all">All Permissions</option>
                   <option value="granted">Allowed Only</option>
